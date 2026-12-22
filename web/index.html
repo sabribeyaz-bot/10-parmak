@@ -53,6 +53,7 @@
     <symbol id="i-g-race" viewBox="0 0 40 40"><path d="M3 26v-7l7-1c3-7 6-8 10-8 5 0 7 2 10 8l7 2v6z" fill="url(#g-red)" stroke="#8a0c06" stroke-width=".8"/><path d="M13 18c2-4 3-5 6-5v5zM21 18v-5c3 0 4 1 6 5z" fill="#dcecff"/><circle cx="11" cy="27" r="4.5" fill="#1c2129"/><circle cx="29" cy="27" r="4.5" fill="#1c2129"/><circle cx="11" cy="27" r="1.8" fill="#c9d1dc"/><circle cx="29" cy="27" r="1.8" fill="#c9d1dc"/></symbol>
     <symbol id="i-g-hunt" viewBox="0 0 40 40"><circle cx="20" cy="20" r="13" fill="#ffe58a" stroke="#a86a06" stroke-width="2"/><path d="M20 3v8M20 29v8M3 20h8M29 20h8" stroke="#c5120a" stroke-width="2.4"/><text x="20" y="26" text-anchor="middle" font-family="Verdana, sans-serif" font-size="16" fill="#111">Ğ</text></symbol>
     <symbol id="i-g-balloon" viewBox="0 0 40 40"><path d="M26 25q-3 5 0 11M14 21q3 7 0 14" fill="none" stroke="#555"/><ellipse cx="26" cy="15" rx="9" ry="10.5" fill="url(#g-blue)"/><ellipse cx="14" cy="12" rx="8.5" ry="10" fill="url(#g-red)"/><ellipse cx="11" cy="8" rx="2.2" ry="3" fill="#fff" opacity=".7"/></symbol>
+    <symbol id="i-g-wall" viewBox="0 0 40 40"><g stroke="#4d5c74" stroke-width=".8"><path d="M3 26h16v9H3z" fill="#ffb9b2"/><path d="M20 26h17v9H20z" fill="#a9cdff"/><path d="M3 16h9v9H3z" fill="#b4eeae"/><path d="M13 16h14l-2 3 2 3-2 3H13z" fill="#ffe08a"/><path d="M3 6h15l-2 3 2 3-2 3H3z" fill="#dcb6ff"/></g><path d="M30 6l4 3-3 3zM24 9l3 3-4 2zM32 15l4 2-3 3z" fill="#ffc531" stroke="#a86a06" stroke-width=".6"/></symbol>
     <symbol id="i-g-mix" viewBox="0 0 40 40"><path d="M4 12h7l14 16h5M4 28h7l4-5M21 16l4-4h5" fill="none" stroke="#10971a" stroke-width="3.6"/><path d="M29 6l8 6-8 6zM29 22l8 6-8 6z" fill="#10971a"/></symbol>
   </svg>
 
@@ -61,14 +62,14 @@
     <svg class="bg-keyboard" viewBox="0 0 520 600" aria-hidden="true"></svg>
     <canvas class="splash-beam" id="splash-beam" width="1920" height="1080" aria-hidden="true"></canvas>
     <div class="logo splash-logo"><span class="logo-word">10 PARMAK KLAVYE</span></div>
-    <span class="splash-ver">Sürüm 1.4</span>
+    <span class="splash-ver">Sürüm 1.5</span>
     <button class="splash-go" id="splash-go">Geçmek için tıklayın</button>
   </section>
 
   <!-- ===== Kullanıcı seçimi ===== -->
   <section id="screen-users" class="screen">
     <svg class="bg-keyboard" viewBox="0 0 520 600" aria-hidden="true"></svg>
-    <div class="logo users-logo"><span class="logo-grid"></span><span class="logo-word">10 PARMAK</span><span class="logo-sub">on parmak klavye • Sürüm 1.4</span></div>
+    <div class="logo users-logo"><span class="logo-grid"></span><span class="logo-word">10 PARMAK</span><span class="logo-sub">on parmak klavye • Sürüm 1.5</span></div>
     <header class="toolbar">
       <button class="tb" data-act="user-add" title="Kullanıcı ekle"><svg><use href="#i-plus"/></svg><span class="lbl">Kullanıcı ekle</span></button>
       <button class="tb" data-act="user-del" title="Kullanıcı sil"><svg><use href="#i-minus"/></svg><span class="lbl">Kullanıcı sil</span></button>
@@ -169,7 +170,7 @@
       <div class="field lesson-field"><span>Oyunlar</span></div>
       <div class="field user-field"><span id="games-user"></span></div>
       <div id="games-grid"></div>
-      <button type="button" id="net-open"><svg><use href="#i-g-race"/></svg><span><b>Ağda yarış</b> Aynı ağdaki bilgisayarlarla 2, 3 ya da 4 kişi araba yarışı yapın</span></button>
+      <button type="button" id="net-open"><svg><use href="#i-g-race"/></svg><span><b>Ağda yarış</b> Aynı ağda 2-4 kişi araba yarışı yapın ya da duvar yıkın</span></button>
       <div class="gopts">
         <span>Kelimeler:
           <label><input type="radio" name="gset" value="ogrendigim"> Seviyenin harfleri</label>

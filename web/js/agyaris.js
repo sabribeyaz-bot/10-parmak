@@ -1,4 +1,4 @@
-// 10 Parmak — Ağda yarış: aynı yerel ağdaki 2-4 bilgisayar aynı metni yazarak yarışır.
+// 10 Parmak — Ağda yarış: aynı yerel ağdaki 2-4 bilgisayar aynı metni yazarak (araba yarışı) ya da aynı duvarı yıkarak yarışır.
 // Bilgisayarlar arası bağlantıyı ag_yardimcisi.ps1 kurar ("10 Parmak.cmd" başlatır); bu dosya
 // yalnızca kendi bilgisayarındaki yardımcıyla (127.0.0.1) konuşur. İnternet gerekmez.
 // Yarışı kuran sayfa "meta" bilgisini (durum, metin, başlangıç anı, sonuç) yazar; her oyuncu kendi durumunu gönderir.
@@ -7,6 +7,8 @@
   var APP = window.APP, $ = APP.$, $$ = APP.$$, esc = APP.esc, K = APP.KIT;
   var MAX = 4;
   var COLORS = [['#ff9d92', '#cc140b'], ['#9cccff', '#0b4fc4'], ['#a6f09e', '#129b1b'], ['#ffe58a', '#e79a12']];
+  var KINDS = { yaris: 'Araba yarışı', duvar: 'Duvar yık' };
+  var BRICKS = { 120: 12, 240: 20, 420: 28 }; // duvardaki blok sayısı (yıkılanlar 32 bitlik sayıda tutulur)
   var LENS = { 120: 'Kısa', 240: 'Orta', 420: 'Uzun' };
   var ERR = {
     dolu: 'Bu yarış dolu. En çok 4 kişi yarışabilir.', basladi: 'Bu yarış başlamış. Bitince yeniden deneyin.', yok: 'Yarışı kuran kişi yarışı kapattı.',
@@ -49,12 +51,12 @@
   function num(v, a, b) { v = +v; return v >= a && v <= b ? v : a; }
   function cleanPlayer(d) {
     if (!d || typeof d !== 'object') return null;
-    return { n: String(d.n || 'Oyuncu').slice(0, 20), i: num(d.i, 0, 5000), e: num(d.e, 0, 99999), f: num(d.f, 0, 36e5), rn: num(d.rn, 0, 1e6), kb: String(d.kb || '').slice(0, 2) };
+    return { n: String(d.n || 'Oyuncu').slice(0, 20), i: num(d.i, 0, 5000), e: num(d.e, 0, 99999), f: num(d.f, 0, 36e5), rn: num(d.rn, 0, 1e6), m: num(d.m, 0, 0x7fffffff), c: num(d.c, 0, 1100), kb: String(d.kb || '').slice(0, 2) };
   }
   function cleanMeta(m) {
     if (!m || ['oda', 'yaris', 'sonuc'].indexOf(m.st) < 0) return null;
     return {
-      st: m.st, rn: num(m.rn, 0, 1e6), n: Math.round(num(m.n, 1, 99)), len: LENS[m.len] ? +m.len : 240, text: String(m.text || '').slice(0, 1500), at: num(m.at, 0, 1e13),
+      st: m.st, g: KINDS[m.g] ? m.g : 'yaris', rn: num(m.rn, 0, 1e6), n: Math.round(num(m.n, 1, 99)), len: LENS[m.len] ? +m.len : 240, text: String(m.text || '').slice(0, 1500), at: num(m.at, 0, 1e13),
       ids: Array.isArray(m.ids) ? m.ids.slice(0, MAX).map(String) : [],
       res: Array.isArray(m.res) ? m.res.slice(0, MAX).map(function (r) { var c = cleanPlayer(r) || cleanPlayer({}); c.id = String(r && r.id); return c; }) : []
     };
@@ -62,8 +64,8 @@
   function enter(host, ip) {
     var u = APP.user();
     R = { host: host, ip: ip, id: rid(10), key: rid(20), off: 0, rtt: [], fails: 0, players: {}, rn: 0, race: null, joined: host,
-      my: { n: u.name.slice(0, 20), i: 0, e: 0, f: 0, rn: 0, kb: u.layout === 'f' ? 'F' : 'Q' },
-      meta: host ? { st: 'oda', rn: 0, n: K.reached(), len: 240, text: '', at: 0, ids: [], res: [] } : null };
+      my: { n: u.name.slice(0, 20), i: 0, e: 0, f: 0, rn: 0, m: 0, c: 0, kb: u.layout === 'f' ? 'F' : 'Q' },
+      meta: host ? { st: 'oda', g: 'yaris', rn: 0, n: K.reached(), len: 240, text: '', at: 0, ids: [], res: [] } : null };
     schedule(0);
   }
   function schedule(ms) { clearTimeout(timer); timer = setTimeout(sync, ms); }
@@ -112,7 +114,7 @@
   function begin() {
     var ids = Object.keys(R.players).slice(0, MAX), m = R.meta;
     if (ids.length < 2) return;
-    m.text = K.streamText(m.n, m.len); m.rn++; m.at = Math.round(hostNow() + 5500); m.ids = ids; m.res = []; m.st = 'yaris';
+    m.text = m.g === 'duvar' ? K.wallWords(m.n, BRICKS[m.len]).join(' ') : K.streamText(m.n, m.len); m.rn++; m.at = Math.round(hostNow() + 5500); m.ids = ids; m.res = []; m.st = 'yaris';
     R.last = {}; ids.forEach(function (id) { R.last[id] = R.players[id]; });
     onState(); schedule(0);
   }
@@ -132,16 +134,49 @@
   function rank(a, b) { return (a.f || Infinity) - (b.f || Infinity) || b.i - a.i || 0; }
 
   // ------------------------------------------------------------------ yarış ekranı
+  // Yarış ekranında oyuncuların duvarları: solda büyük olarak kendi duvarı, sağda diğerleri
+  function wallGame(m, race, H) { // H: startRace yardımcıları
+    var words = m.text.split(' '), me = new K.Wall(words), others = m.ids.filter(function (id) { return id !== R.id; }), seen = {};
+    var A = K.wallBoxes(words, K.MY[0], K.MY[1], K.MY[2], K.MY[3]), step = K.HIS[3] / others.length, B = {};
+    others.forEach(function (id, i) { B[id] = K.wallBoxes(words, K.HIS[0], K.HIS[1] + i * step, K.HIS[2], step - (i < others.length - 1 ? 20 : 0)); seen[id] = 0; });
+    race.len = me.len;
+    return {
+      title: 'Duvar yık', unit: 'harf', how: 'Duvardan istediğiniz kelimeyi yazın, her harfte bloğu kırılır. Bırakmak için Backspace. Duvarını ilk yıkan kazanır.',
+      score: function () { return me.chars(); },
+      key: function (ch) {
+        me.key(ch, function (i) { K.wallDust(A[i], i, true); R.my.m |= 1 << i; });
+        share(); if (!me.left) H.finish();
+      },
+      back: function () { if (R && !R.my.f) { me.release(); share(); } },
+      hint: function () { return me.hint(); }, typed: function () { return me.typed(); },
+      draw: function () {
+        K.wallGround();
+        K.text('Sizin duvarınız: ' + me.left + ' blok', K.MY[0], 14, 13, K.ink(), 'left', true);
+        K.drawWall(words, A, me.up, me.cur, me.buf.length, true);
+        others.forEach(function (id, i) {
+          var p = H.info(id), mask = p ? p.m : 0, up = words.map(function (w, k) { return !(mask >> k & 1); });
+          up.forEach(function (u, k) { if (!u && !(seen[id] >> k & 1)) K.wallDust(B[id][k], k); }); seen[id] = mask;
+          var state = p && p.f ? '🏁 ' + sec(p.f) : R && !R.players[id] ? 'ayrıldı' : up.filter(Boolean).length + ' blok';
+          K.text(H.names[id].slice(0, 16) + ': ' + state, K.HIS[0], K.HIS[1] + i * step - (i ? 10 : 14), 12, K.ink(), 'left', true);
+          K.drawWall(words, B[id], up, p && p.c ? (p.c >> 5) - 1 : -1, p ? p.c & 31 : 0);
+        });
+        if (R && R.my.f) K.text('Duvarınızı yıktınız! ' + H.place() + '. sıradasınız.', K.MY[0] + K.MY[2] / 2, 130, 18, K.ink(), 'center', true);
+      }
+    };
+    function share() { R.my.i = me.chars(); R.my.c = me.cur < 0 ? 0 : (me.cur + 1) << 5 | me.buf.length; }
+  }
   function startRace() {
     var m = R.meta, st = new K.Stream(0, 0, m.text), len = m.text.length, shown = {}, G, names = {};
-    R.rn = m.rn; R.my.rn = m.rn; R.my.i = R.my.e = R.my.f = 0;
+    R.rn = m.rn; R.my.rn = m.rn; R.my.i = R.my.e = R.my.f = R.my.m = R.my.c = 0;
     var race = R.race = { rn: m.rn, shown: false, len: len };
     m.ids.forEach(function (id) { shown[id] = 0; names[id] = (R.players[id] || R.my).n; });
     function info(id) { var p = id === R.id ? R.my : R.players[id]; return p && p.rn === m.rn ? p : null; }
     function place() { var a = m.ids.map(function (id) { var p = info(id) || { i: 0, f: 0 }; return { id: id, i: p.i, f: p.f }; }).sort(rank); return a.map(function (x) { return x.id; }).indexOf(R.id) + 1; }
     var last = performance.now(), lastCount = 9;
+    function finish() { R.my.f = Math.max(1, Math.round(hostNow() - m.at)); APP.SND.done(true); schedule(0); }
+    var wall = m.g === 'duvar' && wallGame(m, race, { info: info, place: place, names: names, finish: finish });
     $('#net-over').classList.add('hidden');
-    G = K.start({
+    var game = {
       stream: st, won: function () { return !!race.won; }, score: function () { return st.i * 2; },
       tick: function () {
         if (!R || R.race !== race) return;
@@ -157,7 +192,7 @@
       key: function (ch) {
         if (!R || R.my.f) return;
         st.key(ch); R.my.i = st.i; R.my.e = G.errs;
-        if (st.i >= len) { R.my.f = Math.max(1, Math.round(hostNow() - m.at)); APP.SND.done(true); schedule(0); }
+        if (st.i >= len) finish();
       },
       hint: function () { return st.s[st.i]; }, typed: function () { return st.typed(); },
       info: function () { return R && G && G.state !== 'count' ? place() + '. sıradasınız' : 'Hazır olun'; },
@@ -175,7 +210,12 @@
         st.draw(44, 24);
         if (R && R.my.f) K.text('Bitirdiniz! ' + place() + '. sıradasınız. Diğerleri bekleniyor…', K.W / 2, 96, 16, document.body.classList.contains('dark') ? '#fff' : '#0b3fa8', 'center', true);
       }
-    }, 'Ağda yarış • ' + K.levelName(m.n));
+    };
+    if (wall) { // sayaç, süre ve sıra ortak; yazma ve çizim duvarın
+      delete game.stream; Object.assign(game, wall);
+      game.key = function (ch) { if (!R || R.my.f) return; wall.key(ch); R.my.e = G.errs; };
+    }
+    G = K.start(game, 'Ağda yarış • ' + KINDS[m.g] + ' • ' + K.levelName(m.n));
     race.G = G;
   }
   function sec(ms) { return (ms / 1000).toFixed(1).replace('.', ',') + ' sn'; }
@@ -214,7 +254,7 @@
       body.className = '';
       body.innerHTML = '<div class="np"><h4>Yarış kur</h4><p>Bir kişi yarışı kurar, diğerleri kendi bilgisayarlarından katılır. En az 2, en çok 4 kişi yarışır.</p>' +
         '<p>İlk seferde Windows izin sorabilir: <b>Evet</b> deyin. Bu izin yalnızca bu programın yarış kapısını, yalnızca kendi ağınızdaki bilgisayarlara açar.</p>' +
-        '<button class="txtbtn big go" id="net-host">Yarış kur</button><p><small>' + (g.races ? 'Şimdiye kadar ' + g.races + ' ağ yarışına katıldınız, ' + g.wins + ' kez birinci oldunuz.' : 'Diğer bilgisayarlarda da 10 Parmak 1.4 kurulu ve açık olmalı.') + '</small></p></div>' +
+        '<button class="txtbtn big go" id="net-host">Yarış kur</button><p><small>' + (g.races ? 'Şimdiye kadar ' + g.races + ' ağ yarışına katıldınız, ' + g.wins + ' kez birinci oldunuz.' : 'Diğer bilgisayarlarda da 10 Parmak 1.5 kurulu ve açık olmalı.') + '</small></p></div>' +
         '<div class="np"><h4>Yarışa katıl</h4><p id="net-scan"></p><div id="net-rooms"></div><button class="txtbtn" id="net-rescan" style="align-self:flex-start">Yeniden ara</button>' +
         '<p style="margin-top:auto"><small>Listede çıkmazsa yarışı kuranın ekranında yazan adresi girin:</small></p><div class="nrow"><input type="text" id="net-ip" maxlength="15" placeholder="192.168.1.34" aria-label="Yarış adresi"><button class="txtbtn" id="net-join">Katıl</button></div></div>';
       $('#net-host').addEventListener('click', host); $('#net-rescan').addEventListener('click', search);
@@ -259,26 +299,27 @@
   }
   function renderRoom() {
     var m = R.meta; if (!m) return;
-    var ids = Object.keys(R.players), key = JSON.stringify([ids.map(function (i) { return R.players[i].n + R.players[i].kb; }), m.st, m.n, m.len, R.host]);
+    var ids = Object.keys(R.players), key = JSON.stringify([ids.map(function (i) { return R.players[i].n + R.players[i].kb; }), m.st, m.g, m.n, m.len, R.host]);
     if (key === shownKey) return; shownKey = key;
     var seats = ''; for (var i = 0; i < MAX; i++) {
       var p = R.players[ids[i]];
       seats += p ? '<div class="nseat"><i style="background:' + COLORS[i][1] + '"></i><b>' + esc(p.n) + '</b>' + (ids[i] === R.id ? ' (siz)' : '') + '<small>' + esc(p.kb) + ' klavye</small></div>' : '<div class="nseat empty"><i></i>Boş yer</div>';
     }
-    var busy = m.st !== 'oda', lens = Object.keys(LENS);
+    var busy = m.st !== 'oda', lens = Object.keys(LENS), size = function (l) { return LENS[l] + ' (' + (m.g === 'duvar' ? BRICKS[l] + ' blok' : l + ' harf') + ')'; }, sizeName = m.g === 'duvar' ? 'Duvar: ' : 'Metin: ';
     var right = R.host ?
-      '<h4>Yarış ayarları</h4><div class="nrow">Düzey: ' + Object.keys(APP.LEVELS).map(function (k) { return '<button class="txtbtn' + (APP.levelOf(m.n) === k ? ' on' : '') + '" data-lv="' + k + '">' + { acemi: 'Acemi', orta: 'Orta', ileri: 'İleri' }[k] + '</button>'; }).join('') +
+      '<h4>Yarış ayarları</h4><div class="nrow">Oyun: ' + Object.keys(KINDS).map(function (k) { return '<button class="txtbtn' + (k === m.g ? ' on' : '') + '" data-g="' + k + '">' + KINDS[k] + '</button>'; }).join('') + '</div><div class="nrow">Düzey: ' + Object.keys(APP.LEVELS).map(function (k) { return '<button class="txtbtn' + (APP.levelOf(m.n) === k ? ' on' : '') + '" data-lv="' + k + '">' + { acemi: 'Acemi', orta: 'Orta', ileri: 'İleri' }[k] + '</button>'; }).join('') +
       ' Seviye: <input type="number" id="net-lv" min="1" max="99" value="' + m.n + '"></div>' +
-      '<div class="nrow">Metin: ' + lens.map(function (l) { return '<button class="txtbtn' + (+l === m.len ? ' on' : '') + '" data-len="' + l + '">' + LENS[l] + ' (' + l + ' harf)</button>'; }).join('') + '</div>' +
+      '<div class="nrow">' + sizeName + lens.map(function (l) { return '<button class="txtbtn' + (+l === m.len ? ' on' : '') + '" data-len="' + l + '">' + size(l) + '</button>'; }).join('') + '</div>' +
       '<button class="txtbtn big go" id="net-go"' + (ids.length < 2 ? ' disabled' : '') + '>Yarışı başlat</button><p>' + (ids.length < 2 ? 'Başlamak için en az bir kişi daha katılmalı.' : ids.length + ' kişi hazır.') + '</p>' +
       (R.ips && R.ips.length ? '<p style="margin-top:auto"><small>Arkadaşınız listede bu yarışı göremezse şu adresi yazsın:</small><br><span class="naddr">' + esc(R.ips[0]) + '</span>' + (R.ips.length > 1 ? ' <small>ya da ' + R.ips.slice(1, 3).map(esc).join(', ') + '</small>' : '') + '</p>' : '') :
-      '<h4>Yarış ayarları</h4><p>' + K.levelName(m.n) + '<br>Metin: ' + LENS[m.len] + ' (' + m.len + ' harf)</p><p>' + (busy ? 'Yarış sürüyor, bitince yeni yarışa katılırsınız.' : 'Yarışı kuran kişinin başlatması bekleniyor…') + '</p>';
+      '<h4>Yarış ayarları</h4><p>Oyun: <b>' + KINDS[m.g] + '</b><br>' + K.levelName(m.n) + '<br>' + sizeName + size(m.len) + '</p><p>' + (busy ? 'Yarış sürüyor, bitince yeni yarışa katılırsınız.' : 'Yarışı kuran kişinin başlatması bekleniyor…') + '</p>';
     $('#net-body').className = '';
     $('#net-body').innerHTML = '<div class="np"><h4>Yarışçılar (' + ids.length + ' / 4)</h4>' + seats + '<button class="txtbtn" id="net-leave" style="align-self:flex-start;margin-top:auto">' + (R.host ? 'Yarışı kapat' : 'Yarıştan ayrıl') + '</button></div><div class="np">' + right + '</div>';
     $('#net-leave').addEventListener('click', function () { leave(); home(); });
     if (!R.host) return;
     $('#net-go').addEventListener('click', begin);
     $$('#net-body [data-lv]').forEach(function (b) { b.addEventListener('click', function () { m.n = APP.LEVELS[b.getAttribute('data-lv')].from; renderRoom(); }); });
+    $$('#net-body [data-g]').forEach(function (b) { b.addEventListener('click', function () { m.g = b.getAttribute('data-g'); renderRoom(); }); });
     $$('#net-body [data-len]').forEach(function (b) { b.addEventListener('click', function () { m.len = +b.getAttribute('data-len'); renderRoom(); }); });
     $('#net-lv').addEventListener('change', function (e) { m.n = Math.min(99, Math.max(1, Math.round(+e.target.value) || 1)); shownKey = ''; renderRoom(); });
   }

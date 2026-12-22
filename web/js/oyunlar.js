@@ -1,4 +1,4 @@
-// 10 Parmak — Oyunlar: oyun menüsü, 5 mini oyun + karışık oyun, puan tablosu ve rozetler.
+// 10 Parmak — Oyunlar: oyun menüsü, 6 mini oyun + karışık oyun, puan tablosu ve rozetler.
 // İnternetsiz çalışır. Sonuçlar kullanıcının kendi kaydında (u.games) tutulur; yedeklere de girer.
 (function () {
   'use strict';
@@ -16,10 +16,11 @@
     av: { name: 'Harf avı', icon: 'i-g-hunt', unit: 'puan', desc: 'En çok zorlandığınız harfler altın renkli düşer ve çok puan getirir.', how: 'Düşen harflere basın. Altın harf 50, diğerleri 10 puan. Yanlış tuş 5 puan götürür.' },
     balon: { name: 'Balon patlat', icon: 'i-g-balloon', unit: 'puan', desc: 'Balonlar uçup gitmeden üzerlerindeki harfleri yazıp patlatın.', how: 'Kalpli balonu patlatırsanız bir can kazanırsınız.' },
     sprint: { name: '1 dakika sprint', icon: 'i-speed', unit: 'kar/dk', desc: 'Bir dakikada kaç doğru karakter yazabilirsiniz? Kendi rekorunuzu kırın.', how: 'Süre ilk tuşla başlar. Kelimeler arasında boşluk tuşuna basın.' },
-    karisik: { name: 'Karışık oyun', icon: 'i-g-mix', unit: 'puan', desc: 'Beş oyun karışık sırayla, 30’ar saniye. Puanlar toplanır.', how: 'Beş oyun karışık sırayla gelir. Bu oyunda can bitmez, kaçırılan her hedef 20 puan götürür.' },
+    duvar: { name: 'Duvar yık', icon: 'i-g-wall', unit: 'puan', desc: 'Kelimeleri yazıp blokları parçalayın. Duvarı önce yıkan kazanır.', how: 'Duvardan istediğiniz kelimeyi yazın, her harfte bloğu kırılır. Başka kelimeye geçmek için Backspace.' },
+    karisik: { name: 'Karışık oyun', icon: 'i-g-mix', unit: 'puan', desc: 'Beş oyun arka arkaya, 30’ar saniye. Puanlar toplanır.', how: 'Beş oyun karışık sırayla gelir. Bu oyunda can bitmez, kaçırılan her hedef 20 puan götürür.' },
     ag: { name: 'Ağda yarış', icon: 'i-g-race', unit: 'm', how: 'Herkes aynı metni yazar, metni ilk bitiren kazanır. Yanlış harfte araba durur, doğrusunu yazınca devam eder.' } // menüde ayrı düğmesi var (agyaris.js)
   };
-  var ORDER = ['dusen', 'yaris', 'av', 'balon', 'sprint', 'karisik'];
+  var ORDER = ['dusen', 'yaris', 'av', 'balon', 'sprint', 'duvar', 'karisik'];
   var MIX = ['dusen', 'yaris', 'av', 'balon', 'sprint'];
   var BADGES = {
     ilk: ['1.', 'İlk oyun', 'Bir oyunu bitirin.'],
@@ -31,7 +32,7 @@
     hiz200: ['200', '200 kar/dk', 'Sprintte 200 kar/dk hıza ulaşın.'],
     birinci: ['1', 'Yarış birincisi', 'Araba yarışında rakibi geçin.'],
     avci: ['25', 'Harf avcısı', 'Bir Harf avında 25 altın harf yakalayın.'],
-    hepsi: ['6/6', 'Hepsini denedi', 'Altı oyunun hepsini oynayın.'],
+    hepsi: ['7/7', 'Hepsini denedi', 'Yedi oyunun hepsini oynayın.'],
     seviye10: ['10', '10 seviye', 'Oyunlarda toplam 10 seviye geçin.'],
     ag: ['1.', 'Ağ birincisi', 'Aynı ağdaki arkadaşlarınızla yarışıp birinci olun.']
   };
@@ -84,14 +85,14 @@
     dusen: function (n) { return Math.round(at(n, 10, 16, 20, 25)); },
     balon: function (n) { return Math.round(at(n, 15, 18, 22, 28)); },
     av: function (n) { return Math.round(60 / huntWait(n) * at(n, 0.55, 0.6, 0.65, 0.7)); },
-    yaris: rateOf, sprint: rateOf,
+    yaris: rateOf, sprint: rateOf, duvar: wallRate,
     karisik: function (n) { return Math.round(at(n, 70, 220, 320, 480)) * 10; }
   };
   function goalText(id, n) {
     var v = GOAL[id](n);
     return {
       dusen: v + ' kelime yazın', balon: v + ' balon patlatın', av: '1 dakikada ' + v + ' harf yakalayın', yaris: 'Yaklaşık ' + v + ' kar/dk hızla giden rakibi geçin',
-      sprint: 'En az %85 doğrulukla ' + v + ' kar/dk hıza ulaşın', karisik: 'Beş oyunda toplam ' + v + ' puan toplayın'
+      sprint: 'En az %85 doğrulukla ' + v + ' kar/dk hıza ulaşın', duvar: 'Duvarınızı, ' + v + ' kar/dk hızla yazan bilgisayardan önce yıkın', karisik: 'Beş oyunda toplam ' + v + ' puan toplayın'
     }[id];
   }
   // Yedekten birleştirme (menuler.js mergeUser çağırır)
@@ -554,6 +555,107 @@
     };
   };
 
+  // ---------------------------------------------- 6) Duvar yık
+  // Üzerinde kelimeler yazan duvar: yazılan her harfte o kelimenin bloğu biraz daha kırılır, kelime bitince blok yıkılır.
+  // Bilgisayara karşı oyun ve ağ yarışı (agyaris.js) aynı duvarı kullanır.
+  var INK = [['#b3140b', '#ffdcd8', '#c98079'], ['#0b4fc4', '#d8e8ff', '#7b9bcb'], ['#0b6e14', '#d9f5d6', '#7fb27a'], ['#7a2bb8', '#efdfff', '#a88ac4'], ['#8f4a00', '#ffeac4', '#c9a468'], ['#00646e', '#d2f3f5', '#74adb3'], ['#b0125a', '#ffdcec', '#c98aa6']]; // yazı, blok, kenar
+  // n. seviyeden birbirinin başlangıcı olmayan count kelime ('ev' ile 'evet' aynı duvarda karışırdı)
+  function wallWords(n, count) {
+    LV = n;
+    var list = shuffle(buildWords(byInt(2, 3, 4, 4), byInt(3, 6, 8, 11))), out = [];
+    list.forEach(function (w) { if (out.length < count && !out.some(function (o) { return o.indexOf(w) === 0 || w.indexOf(o) === 0; })) out.push(w); });
+    for (var i = 0; out.length < count; i++) out.push(list[i % list.length]);
+    return out;
+  }
+  function Wall(words) {
+    this.words = words; this.up = words.map(function () { return true; }); this.left = words.length; this.cur = -1; this.buf = ''; this.done = 0;
+    this.len = words.reduce(function (a, w) { return a + w.length; }, 0);
+  }
+  // Tuş, yazılmakta olan bloğa uymuyorsa aynı harflerle başlayan başka bir bloğa geçer (kap / kar)
+  Wall.prototype.key = function (ch, broke) {
+    var b = this.buf + ch, self = this, fits = function (i) { return self.up[i] && self.words[i].indexOf(b) === 0; };
+    var c = this.words.map(function (w, i) { return i; }).filter(fits);
+    if (!c.length) { bad(); return false; }
+    var full = c.filter(function (i) { return self.words[i] === b; }), i = full.length ? full[0] : fits(this.cur) ? this.cur : c[0];
+    this.cur = i; this.buf = b; G.hits++; APP.SND.key();
+    if (full.length) { this.hit(i); this.release(); good(); G.words++; APP.SND.pop(); broke(i); }
+    return true;
+  };
+  Wall.prototype.hit = function (i) { this.up[i] = false; this.left--; this.done += this.words[i].length; };
+  Wall.prototype.release = function () { this.cur = -1; this.buf = ''; };
+  Wall.prototype.typed = function () { return [this.buf, this.cur < 0 ? '' : this.words[this.cur].slice(this.buf.length)]; };
+  Wall.prototype.hint = function () { var i = this.cur < 0 ? this.up.indexOf(true) : this.cur; return i < 0 ? null : this.words[i][this.buf.length]; };
+  Wall.prototype.chars = function () { return this.done + this.buf.length; };
+  // Blokların yerleri: satırlar kelime boylarına göre dolar ve duvar genişliğine yayılır
+  function wallBoxes(words, x, y, w, h) {
+    var rows = Math.max(3, Math.min(6, Math.round(words.length / 4.5))), size = function (s) { return s.length + 2; };
+    var total = words.reduce(function (a, s) { return a + size(s); }, 0), R = [], run = 0, rh = h / rows, fs = rh * 0.5, out = [];
+    words.forEach(function (s, i) { var r = Math.min(rows - 1, Math.floor((run + size(s) / 2) / total * rows)); (R[r] = R[r] || []).push(i); run += size(s); });
+    R.forEach(function (row, r) {
+      var sum = row.reduce(function (a, i) { return a + size(words[i]); }, 0), bx = x;
+      row.forEach(function (i) { var bw = w * size(words[i]) / sum; out[i] = { x: bx + 1, y: y + r * rh + 1, w: bw - 2, h: rh - 2 }; bx += bw; });
+    });
+    ctx.font = 'bold 100px ' + FONT;
+    words.forEach(function (s, i) { fs = Math.min(fs, (out[i].w - 8) / ctx.measureText(s).width * 100); });
+    out.fs = fs; return out;
+  }
+  // up: ayakta kalan bloklar, cur: yazılan blok, n: o bloktan kaç harf kırıldı
+  function drawWall(words, B, up, cur, n, mine) {
+    words.forEach(function (s, i) {
+      if (!up[i]) return;
+      var b = B[i], c = INK[(i * 3 + Math.floor(i / 7)) % INK.length], k = i === cur ? n : 0, on = mine && i === cur;
+      ctx.font = 'bold ' + B.fs + 'px ' + FONT;
+      var tx = b.x + b.w / 2 - ctx.measureText(s).width / 2, ex = k ? tx + ctx.measureText(s.slice(0, k)).width : b.x, y1 = b.y + b.h, j = Math.min(5, b.h / 7);
+      ctx.beginPath(); ctx.moveTo(ex, b.y); ctx.lineTo(b.x + b.w, b.y); ctx.lineTo(b.x + b.w, y1); ctx.lineTo(ex, y1);
+      if (k) for (var z = 1; z < 6; z++) ctx.lineTo(ex + (z % 2 ? -j : 0), y1 - b.h * z / 6); // kırık kenar
+      ctx.closePath(); ctx.fillStyle = grad(b.y, y1, [[0, '#ffffff'], [0.3, c[1]], [1, c[1]]]); ctx.fill();
+      ctx.lineWidth = on ? 3 : 1; ctx.strokeStyle = on ? '#1d4fb8' : c[2]; ctx.stroke();
+      if (k) { // çatlaklar
+        ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(60,40,30,.55)'; ctx.beginPath();
+        ctx.moveTo(ex, b.y + b.h * 0.3); ctx.lineTo(ex + b.h * 0.25, b.y + b.h * 0.16); ctx.lineTo(ex + b.h * 0.5, b.y + b.h * 0.2);
+        ctx.moveTo(ex, b.y + b.h * 0.8); ctx.lineTo(ex + b.h * 0.3, b.y + b.h * 0.88); ctx.stroke();
+      }
+      text(s.slice(k), ex > b.x ? ex : tx, b.y + b.h / 2 + 1, B.fs, c[0], 'left', true);
+    });
+  }
+  function wallDust(b, i, all) { // kırılan parçalar
+    var c = INK[(i * 3 + Math.floor(i / 7)) % INK.length][2]; burst(b.x + b.w / 2, b.y + b.h / 2, c); if (all) { burst(b.x + b.w * 0.2, b.y + b.h / 2, c); burst(b.x + b.w * 0.8, b.y + b.h / 2, c); }
+  }
+  function wallGround() { sky(); ctx.fillStyle = grad(GROUND, H, [[0, '#7d8fa8'], [1, '#4d5c74']]); ctx.fillRect(0, GROUND, W, H - GROUND); }
+  function wallRate(n) { return Math.round(rateOf(n) * 0.85); } // rakibin hızı: kelimeyi arayıp bulma payı düşülmüş
+  var MY = [12, 28, 580, GROUND - 28], HIS = [622, 28, 310, GROUND - 28]; // duvarların yeri: x, y, genişlik, yükseklik
+
+  MAKE.duvar = function () {
+    var words = wallWords(LV, byInt(12, 18, 21, 24)), me = new Wall(words), pc = new Wall(words), order = shuffle(words.map(function (w, i) { return i; }));
+    var A = wallBoxes(words, MY[0], MY[1], MY[2], MY[3]), B = wallBoxes(words, HIS[0], HIS[1], HIS[2], HIS[3]), part = 0, delay = 1.5;
+    return {
+      margin: function () { return pc.left / words.length; }, pcLeft: function () { return pc.left; }, left: function () { return me.left; },
+      update: function (dt) {
+        if ((delay -= dt) > 0) return; // siz ilk kelimeyi okurken bilgisayar da bekler
+        part += wallRate(LV) / 60 * dt * (1 + 0.25 * Math.sin(G.t * 0.7));
+        var i = order[0];
+        if (part >= words[i].length) {
+          part -= words[i].length; order.shift(); pc.hit(i); wallDust(B[i], i);
+          if (!pc.left) endGame();
+        }
+      },
+      key: function (ch) {
+        me.key(ch, function (i) {
+          var b = A[i]; wallDust(b, i, true); addScore(Math.round(words[i].length * 10 * comboMult()), b.x + b.w / 2, b.y);
+          if (!me.left) { addScore((pc.len - pc.done) * 5); G.win = true; endGame(); }
+        });
+      },
+      back: function () { me.release(); }, hint: function () { return me.hint(); }, typed: function () { return me.typed(); },
+      info: function () { return me.left + ' blok, rakip ' + pc.left; },
+      draw: function () {
+        wallGround();
+        text('Sizin duvarınız: ' + me.left + ' blok', MY[0], 14, 13, inkOnSky(), 'left', true); text('Bilgisayar: ' + pc.left + ' blok', HIS[0], 14, 13, inkOnSky(), 'left', true);
+        drawWall(words, A, me.up, me.cur, me.buf.length, true);
+        drawWall(words, B, pc.up, pc.left ? order[0] : -1, Math.floor(part));
+      }
+    };
+  };
+
   // ------------------------------------------------------------------ oyun akışı
   var raf = 0, last = 0, mix = null, kbLayout = '', hl = [];
   function active() { return $('#screen-games').classList.contains('active'); }
@@ -604,9 +706,9 @@
       ctx.fillStyle = 'rgba(60,72,92,.55)'; ctx.fillRect(0, G.state === 'wait' ? 96 : 0, W, G.state === 'wait' ? 40 : H);
       if (G.state === 'wait') text('Hazır: yazmaya başlayınca süre işler', W / 2, 117, 16, '#fff');
       else {
-        text(GAMES[G.id].name, W / 2, 74, 24, '#fff'); text(String(Math.max(1, Math.ceil(G.count))), W / 2, 150, 64, '#fff');
+        text(G.g.title || GAMES[G.id].name, W / 2, 74, 24, '#fff'); text(String(Math.max(1, Math.ceil(G.count))), W / 2, 150, 64, '#fff');
         if (!G.net) text('Hedef: ' + goalText(mix ? 'karisik' : G.id, LV), W / 2, 212, 16, '#fff');
-        text(GAMES[G.id].how, W / 2, 240, 13, '#fff');
+        text(G.g.how || GAMES[G.id].how, W / 2, 240, 13, '#fff');
       }
     }
   }
@@ -616,13 +718,13 @@
   function acc() { var n = G.hits + G.errs; return n ? Math.round(G.hits / n * 1000) / 10 : 0; }
   function paintHud() {
     // tur bitince puan toplama eklenmiş olur; oyun bitince çarpanlı son puan gösterilir
-    $('#game-score').textContent = (G.final != null ? G.final : mix ? mix.sum.score + (G.state === 'over' ? 0 : mixScore()) : curScore()) + ' ' + GAMES[mix ? 'karisik' : G.id].unit;
+    $('#game-score').textContent = (G.final != null ? G.final : mix ? mix.sum.score + (G.state === 'over' ? 0 : mixScore()) : curScore()) + ' ' + (G.g.unit || GAMES[mix ? 'karisik' : G.id].unit);
     var set = function (id, v) { var e = $(id); if (e.textContent !== v) e.textContent = v; };
     set('#gs-time', G.limit ? APP.fmtTime(Math.ceil(G.limit - G.t)) : APP.fmtTime(G.t));
     set('#gs-time-l', G.limit ? 'Kalan süre' : 'Süre');
     var lives = G.g.lives && !G.mixed; $('#gs-lives-row').classList.toggle('hidden', !lives);
     if (lives) { set('#gs-lives', '♥♥♥♥♥'.slice(0, G.lives) + '♡♡♡♡♡'.slice(0, Math.max(0, 5 - G.lives))); }
-    set('#gs-combo', G.combo + (!G.g.stream && comboMult() > 1 ? '  (x' + String(comboMult()).replace('.', ',') + ')' : ''));
+    set('#gs-combo', G.combo + (!G.g.stream && !G.net && comboMult() > 1 ? '  (x' + String(comboMult()).replace('.', ',') + ')' : ''));
     set('#gs-acc', G.hits + G.errs ? '%' + String(acc()).replace('.', ',') : '—');
     set('#gs-info', G.g.info());
     var ty = G.g.typed ? G.g.typed() : ['', ''], hintOn = gdata().prefs.hint, ch = (G.state === 'run' || G.state === 'wait') ? G.g.hint() : null;
@@ -683,7 +785,7 @@
     score = G.final = Math.round(score * mult);
     var played = G.hits + G.errs > 0, isRec = played && score > old, fresh = [], stars = 0, L = myLv(id), n = LV, before = L.done[n] || 0;
     if (played && met) {
-      var extra = G.g.lives && !mix ? G.lives >= 4 : id === 'yaris' ? score >= G.g.rival() * 1.2 : id === 'av' ? G.g.golds() >= GOAL.av(n) / 2 : score >= GOAL[id](n) * 1.2 * mult;
+      var extra = G.g.lives && !mix ? G.lives >= 4 : id === 'yaris' ? score >= G.g.rival() * 1.2 : id === 'av' ? G.g.golds() >= GOAL.av(n) / 2 : id === 'duvar' ? G.g.margin() >= 0.2 : score >= GOAL[id](n) * 1.2 * mult;
       stars = 1 + (acc() >= 95 ? 1 : 0) + (extra ? 1 : 0);
       L.done[n] = Math.max(before, stars); if (n < LAST) L.cur = n + 1;
     }
@@ -699,9 +801,10 @@
       ['Puan', '<b>' + score + '</b> ' + D.unit + (mult > 1 ? ' <small>(seviye katsayısı x' + String(mult).replace('.', ',') + ')</small>' : '') + ' &nbsp; ' + (isRec ? '<b class="rec">Yeni rekor!</b>' + (old ? ' <small>önceki ' + old + '</small>' : '') : '<small>rekorunuz ' + Math.max(old, score) + '</small>')],
       ['Doğruluk', '%' + String(acc()).replace('.', ',') + ' &nbsp; <small>en uzun seri ' + G.maxCombo + (G.words ? ', yazılan kelime ' + G.words : '') + '</small>']];
     if (id === 'yaris') rows.push(['Yarış', G.g.won() ? 'Birinci oldunuz, rakip ' + G.g.rival() + ' m' : 'Rakip kazandı: ' + G.g.rival() + ' m']);
+    if (id === 'duvar') rows.push(['Duvar', G.win ? 'Önce siz yıktınız, bilgisayarın ' + G.g.pcLeft() + ' bloğu kaldı' : 'Bilgisayar önce yıktı, sizin ' + G.g.left() + ' bloğunuz kaldı']);
     if (id === 'av') rows.push([G.g.weak.measured ? 'Zorlandığınız harfler' : 'Altın harfler', G.g.weak.keys.map(function (k) { var s = G.g.stat[k]; return '<span class="chip">' + esc(k) + ' ' + s.hit + '/' + (s.hit + s.miss) + '</span>'; }).join(' ')]);
     if (mix) rows.push(['Turlar', mix.parts.map(function (p) { return '<span class="chip">' + esc(GAMES[p.id].name) + ' ' + p.s + '</span>'; }).join(' ')]);
-    if (stars && stars < 3) rows.push(['Yıldız', '<small>Her yıldız ayrı kazanılır: seviyeyi geçmek, en az %95 doğruluk, ' + (G.g.lives && !mix ? 'en çok 1 can kaybı' : id === 'av' ? 'hedefin yarısı kadar altın harf' : id === 'yaris' ? 'rakibe %20 fark' : 'hedefin %20 üstü') + '.</small>']);
+    if (stars && stars < 3) rows.push(['Yıldız', '<small>Her yıldız ayrı kazanılır: seviyeyi geçmek, en az %95 doğruluk, ' + (G.g.lives && !mix ? 'en çok 1 can kaybı' : id === 'av' ? 'hedefin yarısı kadar altın harf' : id === 'yaris' ? 'rakibe %20 fark' : id === 'duvar' ? 'rakibin en az %20 bloğu ayakta' : 'hedefin %20 üstü') + '.</small>']);
     $('#game-over-title').innerHTML = !played ? 'Hiç tuşa basılmadı, sonuç kaydedilmedi' : levelName(n) + (stars ? ' geçildi! <span class="stars">' + starText(stars) + '</span>' : ' geçilemedi, tekrar deneyin');
     $('#game-over-rows').innerHTML = rows.map(function (r) { return '<div class="go-row"><span>' + r[0] + '</span><span>' + r[1] + '</span></div>'; }).join('') +
       (fresh.length ? '<div class="go-badges">Yeni rozet: ' + fresh.map(function (b) { return '<span class="medal on">' + BADGES[b][0] + '</span> ' + BADGES[b][1]; }).join(' &nbsp; ') + '</div>' : '');
@@ -736,14 +839,14 @@
   APP.openGames = openMenu;
   // Ağ yarışı (agyaris.js) oyun ekranını, klavyeyi ve çizimleri buradan kullanır
   APP.KIT = {
-    W: W, H: H, Stream: Stream, streamText: streamText, car: car, road: road, sky: sky, text: text, gdata: gdata, reached: function () { return reachedLesson(APP.user()); }, levelName: levelName, acc: acc,
+    W: W, H: H, Wall: Wall, wallWords: wallWords, wallBoxes: wallBoxes, drawWall: drawWall, wallDust: wallDust, wallGround: wallGround, ink: inkOnSky, MY: MY, HIS: HIS, Stream: Stream, streamText: streamText, car: car, road: road, sky: sky, text: text, gdata: gdata, reached: function () { return reachedLesson(APP.user()); }, levelName: levelName, acc: acc,
     view: view1, close: function () { G = null; },
     ctx: function () { return ctx; },
     start: function (game, title) { // game: { stream, tick, key, draw, ... }
       var s = APP.session(); if (s && s.state === 'running') APP.pause();
       mix = null; fx = []; APP.show('screen-games'); view1('game-play'); fitCanvas(); buildKeyboard();
       G = { id: 'ag', net: true, t: 0, score: 0, combo: 0, maxCombo: 0, words: 0, hits: 0, errs: 0, lives: 0, limit: 0, state: 'count', count: 5, g: game };
-      $('#game-title').textContent = title; $('#game-how').textContent = GAMES.ag.how;
+      $('#game-title').textContent = title; $('#game-how').textContent = game.how || GAMES.ag.how;
       $('#game-over').classList.add('hidden'); $('#game-pause').classList.add('hidden');
       paintHud(); draw(); if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); }
       focusGame(); return G;
