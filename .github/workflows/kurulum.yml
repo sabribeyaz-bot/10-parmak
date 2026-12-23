@@ -82,6 +82,9 @@ jobs:
             $r = New-Object Drawing.Bitmap $b.Width, $b.Height
             [Drawing.Graphics]::FromImage($r).CopyFromScreen(0, 0, 0, 0, $r.Size)
             New-Item -ItemType Directory -Force ekran | Out-Null; $r.Save("$pwd\ekran\$ad.png")
+            # Kucuk kopyasi gunluge yazilir (base64), indirmeden bakilabilsin
+            $m = New-Object IO.MemoryStream; (New-Object Drawing.Bitmap $r, 960, ([int](960 * $b.Height / $b.Width))).Save($m, [Drawing.Imaging.ImageFormat]::Jpeg)
+            "EKRAN $ad $([Convert]::ToBase64String($m.ToArray()))"
           }
           $exe = "$env:USERPROFILE\Downloads\tarama\${{ steps.uret.outputs.ad }}"
           Unblock-File $exe  # SmartScreen sorusu otomatik denemede beklemesin
