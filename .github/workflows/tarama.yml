@@ -1,0 +1,38 @@
+name: Virus taramasi
+on:
+  push:
+    branches: [tarama]
+permissions:
+  contents: read
+jobs:
+  tara:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Tara
+        run: |
+          $ErrorActionPreference = 'Continue'; $ProgressPreference = 'SilentlyContinue'
+          foreach ($e in (Get-MpPreference).ExclusionPath) { Remove-MpPreference -ExclusionPath $e }
+          Set-MpPreference -DisableRealtimeMonitoring $false -MAPSReporting Advanced -SubmitSamplesConsent SendSafeSamples -DisableArchiveScanning $false -DisableBlockAtFirstSeen $false -PUAProtection Enabled -CloudBlockLevel High
+          $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          & $mp -SignatureUpdate | Select-Object -Last 1
+          $t = 'D:\tara'; New-Item -ItemType Directory $t -Force | Out-Null
+          Invoke-WebRequest -UseBasicParsing 'https://github.com/sabribeyaz-bot/10-parmak/archive/refs/heads/main.zip' -OutFile "$t\10-parmak-main.zip"
+          Expand-Archive "$t\10-parmak-main.zip" $t -Force
+          $r = "$t\10-parmak-main"
+          New-Item -ItemType Directory "$t\ac" | Out-Null; & 7z x "$r\10_Parmak_Kurulum_2.3.exe" "-o$t\ac" -y | Out-Null
+          $liste = @("$t\10-parmak-main.zip", "$r\10_Parmak_Kurulum_2.3.exe", "$t\ac\kur.cmd", "$t\ac\kur.ps1", "$r\ag_yardimcisi.ps1", "$r\10 Parmak.cmd", "$r\hotkey_10_parmak-\HotKey.exe", "$r\hotkey_10_parmak-\Dersler", "$r\arsiv", "$r\araclar", "$r\web", "$r\10_Parmak_2.3_tek_dosya.html")
+          "=== DEFENDER (bulut koruma yuksek)"
+          foreach ($h in $liste) { $c = & $mp -Scan -ScanType 3 -File $h -DisableRemediation; "$LASTEXITCODE | $($h.Substring(8)) | $(($c | Select-String 'Threat  |found') -join ' ')" }
+          "=== CLAMAV"
+          choco install clamav -y --no-progress | Select-Object -Last 2
+          $clam = Get-ChildItem 'C:\Program Files\ClamAV*' -Directory | Select-Object -First 1 -ExpandProperty FullName
+          "$clam"
+          New-Item -ItemType Directory "$t\db" | Out-Null
+          Set-Content "$t\fc.conf" "DatabaseDirectory $t\db`nDatabaseMirror database.clamav.net" -Encoding ASCII
+          & "$clam\freshclam.exe" --config-file="$t\fc.conf" | Select-Object -Last 3
+          foreach ($h in $liste) { & "$clam\clamscan.exe" -r -i --heuristic-alerts=yes --alert-macros=yes --detect-pua=yes --database="$t\db" $h | Select-String 'FOUND|Infected' | ForEach-Object { "$($h.Substring(8)) | $_" } }
+          exit 0
