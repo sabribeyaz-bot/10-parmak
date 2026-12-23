@@ -1,0 +1,19 @@
+﻿oturum: 2 explorer: 1 Microsoft Windows Server 2022 Datacenter
+t1 :: hosted-compute-agent | ConsoleWindowClass | C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent | kimlik=(0) | simge=(0) | komut=(0)
+t1 :: TextInputHost | Windows.UI.Core.CoreWindow | Windows Input Experience | kimlik=(0) | simge=(0) | komut=(0)
+t1 :: msedge | Chrome_WidgetWin_2 | Translate page from Turkish? | kimlik=(0) | simge=(0) | komut=(0)
+t1 :: msedge | Chrome_WidgetWin_1 | 10 Parmak | kimlik=MSEdge._/D:/a/10-parmak/web/index.html | simge=(0) | komut=(0)
+  WM_GETICON 0 = 721571
+  WM_GETICON 1 = 590525
+  WM_GETICON 2 = 721571
+t1 :: explorer | Progman | Program Manager | kimlik=(0) | simge=(0) | komut=(0)
+t2 :: hosted-compute-agent | ConsoleWindowClass | C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent | kimlik=(0) | simge=(0) | komut=(0)
+t2 :: TextInputHost | Windows.UI.Core.CoreWindow | Windows Input Experience | kimlik=(0) | simge=(0) | komut=(0)
+t2 :: msedge | Chrome_WidgetWin_2 | Translate page from Turkish? | kimlik=(0) | simge=(0) | komut=(0)
+t2 :: msedge | Chrome_WidgetWin_1 | 10 Parmak | kimlik=MSEdge._/D:/a/10-parmak/web/index.html | simge=(0) | komut=(0)
+  WM_GETICON 0 = 721571
+  WM_GETICON 1 = 590525
+  WM_GETICON 2 = 721571
+t2 :: explorer | Progman | Program Manager | kimlik=(0) | simge=(0) | komut=(0)
+C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File D:\a\10-parmak\10-parmak\ag_yardimcisi.ps1 -Port 50385 -Anahtar 4346x31559x473x2790
+"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"  --app="file:///D:/a/10-parmak/10-parmak/web/index.html#ag=50385.4346x31559x473x2790" 
