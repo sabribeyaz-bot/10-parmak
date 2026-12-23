@@ -79,7 +79,7 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           Get-ChildItem '10_Parmak_Kurulum_*.exe' | Where-Object { $_.Name -ne '${{ steps.surum.outputs.ad }}' } | ForEach-Object { git rm -q $_.Name }
           git add '${{ steps.surum.outputs.ad }}'
-          git commit -q -m "Sürüm ${{ steps.surum.outputs.surum }} kurulum dosyası"
+          git commit -q -m "S$([char]252)r$([char]252)m ${{ steps.surum.outputs.surum }} kurulum dosyas$([char]305)"
           git pull -q --rebase origin main
           git push -q origin HEAD:main
           if ($LASTEXITCODE -ne 0) { exit 1 }
