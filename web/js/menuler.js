@@ -896,10 +896,11 @@
   // ------------------------------------------------------------------ tema galerisi: tıklanan tema hemen uygulanır, pencere arkadaki ekranı kapatmaz
   function themesDialog() {
     var u = APP.user(), p = u.prefs, old = [p.theme, p.kbColor], root = $('#modal-root');
+    function grup(t) { return t.ferah ? 'Ferah ve aydınlık' : t.koyu ? 'Koyu' : 'Açık'; }
     function pick(id, kb) { p.theme = id; p.kbColor = kb; APP.applyPrefs(u); APP.save(); $$('.th', root).forEach(function (b) { var on = b.getAttribute('data-id') === APP.tema(id).id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
     modal({
       title: 'Tema seç', cls: 'themes', focus: false,
-      body: '<div class="th-grid">' + APP.TEMALAR.map(function (t) { return '<button type="button" class="th" data-id="' + t.id + '" title="' + esc(t.not) + '">' + APP.themeCard(t.id) + '</button>'; }).join('') + '</div>',
+      body: '<div class="th-grid">' + APP.TEMALAR.map(function (t, i, all) { return (!i || grup(t) !== grup(all[i - 1]) ? '<h3>' + grup(t) + '</h3>' : '') + '<button type="button" class="th" data-id="' + t.id + '" title="' + esc(t.not) + '">' + APP.themeCard(t.id) + '</button>'; }).join('') + '</div>',
       buttons: [{ label: 'Önceki temaya dön', onClick: function () { pick(old[0], old[1]); return false; } }, { label: 'Tamam', cls: 'primary' }],
       onOpen: function () { $$('.th', root).forEach(function (b) { b.addEventListener('click', function () { pick(b.getAttribute('data-id'), 'tema'); }); }); pick(p.theme, p.kbColor); },
       onClose: function () { root.classList.remove('see'); }
@@ -916,7 +917,7 @@
     var kbOpts = [['tema', 'Temanın rengi'], ['obsidian', 'Obsidyen (MX Keys S)'], ['silver', 'Gümüş'], ['navy', 'Gece Mavisi'], ['emerald', 'Zümrüt'], ['cream', 'Klasik Krem']];
     if (p.kbColor && /^#/.test(p.kbColor)) kbOpts.push([p.kbColor, 'Özel (' + p.kbColor + ')']);
     var body = '<div class="form-grid"><fieldset><legend>Görünüm</legend>' +
-      '<div class="form-row"><label>Tema</label>' + sel('pf-theme', APP.TEMALAR.map(function (t) { return [t.id, t.ad + (t.koyu ? ' (koyu)' : ' (açık)')]; }), APP.tema(p.theme).id) + '<small style="display:block;margin-top:2px">Resimli seçim için araç çubuğundaki Tema düğmesine basın.</small></div>' +
+      '<div class="form-row"><label>Tema</label>' + sel('pf-theme', APP.TEMALAR.map(function (t) { return [t.id, t.ad + (t.koyu ? ' (koyu)' : t.ferah ? ' (aydınlık)' : ' (açık)')]; }), APP.tema(p.theme).id) + '<small style="display:block;margin-top:2px">Resimli seçim için araç çubuğundaki Tema düğmesine basın.</small></div>' +
       '<div class="form-row"><label>Klavye rengi</label>' + sel('pf-kbc', kbOpts, p.kbColor || 'tema') + '</div>' +
       '<div class="form-row"><label>Yazı tipi</label>' + sel('pf-ff', [
         ['consolas', 'Consolas (Modern & Net)'],

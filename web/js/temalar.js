@@ -10,9 +10,17 @@
   function alfa(h, a) { return 'rgba(' + rgb(h).join(',') + ',' + a + ')'; }
   function dik(a, b) { return 'linear-gradient(180deg, ' + a + ' 0%, ' + b + ' 100%)'; }
 
-  // zemin: arka plan geçişi, yuzey: kart ve pencere, yazi: metin, vurgu: bağlantı ve seçim, panel: yazma paneli (üstündeki yazı hep beyaz),
+  // zemin: arka plan geçişi, yuzey: kart ve pencere, yazi: metin, vurgu: bağlantı ve seçim, panel: yazma paneli (üstündeki yazı beyaz; ferah temalarda panel açık, yazı koyu),
   // klavye: tuş takımı, basilacak: yanan tuş, ibre: gösterge, el: ellerin renk süzgeci, oyun/piyano/gorev: büyük düğmeler
   var T = [
+    { id: 'bahar', ad: 'Bahar sabahı', not: 'Mavi gök, papatyalar', ferah: 1, dikey: 1, zemin: ['#a9dcff', '#dcf3ff', '#f3fce6', '#c5eaa0'], yuzey: '#ffffff', yazi: '#17324a', vurgu: '#1668b8', panel: '#6fb5ea', klavye: '#ffffff', basilacak: '#27822f', ibre: '#126ab5', el: 'hue-rotate(20deg) brightness(.8)', oyun: '#2a7d30', piyano: '#2370bd', gorev: '#b8500a' },
+    { id: 'deniz', ad: 'Yaz denizi', not: 'Turkuaz su, kumsal, güneş', ferah: 1, dikey: 1, zemin: ['#c9f1ff', '#e6fbff', '#8fe3e4', '#ffedc2'], yuzey: '#fbffff', yazi: '#0f3a44', vurgu: '#05727f', panel: '#4fc3cc', klavye: '#f4feff', basilacak: '#cc420d', ibre: '#087481', el: 'hue-rotate(8deg) brightness(.75)', oyun: '#0b7f86', piyano: '#2473b8', gorev: '#b8500a' },
+    { id: 'bulut', ad: 'Kar beyazı', not: 'Bembeyaz, sade, en ferah', ferah: 1, zemin: ['#ffffff', '#fafcff', '#f2f6fc', '#e6edf7'], yuzey: '#ffffff', yazi: '#1b2738', vurgu: '#2059c9', panel: '#a9bcd8', klavye: '#ffffff', basilacak: '#2563eb', ibre: '#2563eb', el: 'hue-rotate(30deg) saturate(.8) brightness(.8)', oyun: '#0f8052', piyano: '#6b46d6', gorev: '#c2500f' },
+    { id: 'limon', ad: 'Limonata', not: 'Güneş sarısı, limon dilimleri', ferah: 1, zemin: ['#fffef0', '#fff8c9', '#ffef9a', '#fbe06a'], yuzey: '#fffef6', yazi: '#3a3208', vurgu: '#7a5c00', panel: '#efcf4a', klavye: '#fffdf0', basilacak: '#3a8420', ibre: '#8a6400', el: 'sepia(1) saturate(2) hue-rotate(5deg) brightness(.7)', oyun: '#4b8019', piyano: '#b5570b', gorev: '#c2410c' },
+    { id: 'gunduz', ad: 'Gündüz akvaryumu', not: 'Berrak su, taze bitkiler', ferah: 1, dikey: 1, zemin: ['#f1fffd', '#d3f8f3', '#aeeee6', '#92dfd2'], yuzey: '#fafffe', yazi: '#0d3b35', vurgu: '#0a7060', panel: '#63cdb9', klavye: '#f5fffc', basilacak: '#17853d', ibre: '#0b7d6b', el: 'hue-rotate(-12deg) brightness(.72)', oyun: '#197d3d', piyano: '#137a94', gorev: '#b8500a' },
+    { id: 'lavanta', ad: 'Lavanta bahçesi', not: 'Açık mor, dinlendirici', ferah: 1, dikey: 1, zemin: ['#fdf6ff', '#f3e8ff', '#e6d8fd', '#cdb8f5'], yuzey: '#fefcff', yazi: '#33204f', vurgu: '#6d3fc4', panel: '#b795ee', klavye: '#fdfaff', basilacak: '#7c3aed', ibre: '#7340cf', el: 'hue-rotate(85deg) brightness(.85)', oyun: '#5a64cf', piyano: '#8b4cc7', gorev: '#c03f7c' },
+    { id: 'seftali', ad: 'Şeftali', not: 'Sıcak, yumuşak turuncu', ferah: 1, zemin: ['#fff9f3', '#ffeada', '#ffd6bd', '#ffbf9f'], yuzey: '#fffdfa', yazi: '#4a2413', vurgu: '#b3400f', panel: '#fba47a', klavye: '#fffaf5', basilacak: '#d63c5e', ibre: '#b8430d', el: 'sepia(1) saturate(2.2) hue-rotate(-22deg) brightness(.75)', oyun: '#c2491a', piyano: '#c23d66', gorev: '#96610a' },
+    { id: 'seker', ad: 'Gökkuşağı', not: 'Pastel renkler, neşeli', ferah: 1, zemin: ['#ffe3ef', '#fff4d6', '#dcfbe6', '#d9e8ff'], yuzey: '#ffffff', yazi: '#2c2a4a', vurgu: '#b32c80', panel: '#c9a5f0', klavye: '#ffffff', basilacak: '#d62976', ibre: '#b83288', el: 'hue-rotate(110deg) brightness(.85)', oyun: '#12805c', piyano: '#7a48d0', gorev: '#c2500f' },
     { id: 'klasik', ad: 'Klasik', not: 'Programın kendi mavi-gri görünümü', zemin: ['#e4f1fe', '#b8c7d9', '#8d9db3', '#596980'], yuzey: '#f3f6fa', yazi: '#0f172a', vurgu: '#1d4fb8', panel: '#60738e', klavye: '#24272e', basilacak: '#1a9a4c', ibre: '#22d3ee', el: 'none', oyun: '#057a55', piyano: '#6d28d9', gorev: '#b03a0c' },
     { id: 'kagit', ad: 'Kâğıt', not: 'Krem rengi, gözü yormaz', zemin: ['#fbf4e2', '#f0e3c6', '#e0cda6', '#c9b084'], yuzey: '#fdf9ef', yazi: '#3b2a1a', vurgu: '#8a4b12', panel: '#86694a', klavye: '#efe4cb', basilacak: '#3f8f4f', ibre: '#f5b454', el: 'sepia(1) saturate(1.3) hue-rotate(-14deg) brightness(.62)', oyun: '#5f7a34', piyano: '#8a4b3a', gorev: '#a4551a' },
     { id: 'adacayi', ad: 'Adaçayı', not: 'Sakin, açık yeşil', zemin: ['#f1f7ee', '#d5e5d0', '#b0c9ae', '#86a68a'], yuzey: '#f6faf3', yazi: '#1d3226', vurgu: '#2b6b48', panel: '#587a63', klavye: '#e3ecdf', basilacak: '#c96a04', ibre: '#86efac', el: 'hue-rotate(-35deg) saturate(.8) brightness(.6)', oyun: '#2f7d4f', piyano: '#4f6d8a', gorev: '#a8641a' },
@@ -27,12 +35,41 @@
     { id: 'kontrast', ad: 'Yüksek kontrast', not: 'Siyah, beyaz, sarı: en kolay okunan', koyu: 1, zemin: ['#000000', '#000000', '#000000', '#000000'], yuzey: '#0a0a0a', yazi: '#ffffff', vurgu: '#ffe000', panel: '#1c1c1c', klavye: '#000000', basilacak: '#a86f00', ibre: '#ffe000', el: 'grayscale(1) brightness(1.6)', oyun: '#0a5f2c', piyano: '#4a2a9e', gorev: '#8a3a00' }
   ];
   var ESKI = { light: 'klasik', dark: 'gece' }; // 2.4 ve öncesinin iki seçeneği
-  function tema(id) { id = ESKI[id] || id; return T.filter(function (t) { return t.id === id; })[0] || T[0]; }
+  function tema(id) { id = ESKI[id] || id; return T.filter(function (t) { return t.id === id; })[0] || tema('klasik'); }
 
   // ------------------------------------------------------------------ zemin süsleri (960x540, düşük karşıtlıkta)
   function rasgele(s) { return function () { s = (s * 16807) % 2147483647; return s / 2147483647; }; } // aynı tema hep aynı çizilsin
   function yildiz(n, s, renk) { var r = rasgele(s), o = ''; while (n--) o += '<circle cx="' + (r() * 960).toFixed(0) + '" cy="' + (r() * 540).toFixed(0) + '" r="' + (0.4 + r() * 1.1).toFixed(1) + '" fill="' + renk + '" opacity="' + (0.25 + r() * 0.6).toFixed(2) + '"/>'; return o; }
+  function bulutlar(l) { return l.map(function (b) { return '<path transform="translate(' + b[0] + ' ' + b[1] + ') scale(' + b[2] + ')" d="M14 40a15 15 0 0 1 2 -30a24 24 0 0 1 45 -4a18 18 0 0 1 32 8a13 13 0 0 1 2 26z" fill="#fff" opacity=".85"/>'; }).join(''); }
   var SUS = {
+    bahar: function () {
+      var r = rasgele(41), o = bulutlar([[70, 440, 0.8], [620, 250, 0.9], [150, 250, 1]]) + '<path d="M0 500Q220 456 470 496T960 484V540H0z" fill="#a5dc78"/><path d="M0 520Q260 492 520 518T960 508V540H0z" fill="#86cb5c"/>';
+      for (var i = 0; i < 26; i++) { var x = i < 17 ? r() * 430 : 790 + r() * 165, s = 0.6 + r() * 0.6; o += '<g transform="translate(' + x.toFixed(0) + ' ' + (500 + r() * 30).toFixed(0) + ') scale(' + s.toFixed(2) + ')"><path d="M0 0v18" stroke="#4e9a35" stroke-width="2"/>'; for (var k = 0; k < 8; k++) o += '<ellipse cy="-6" rx="2.5" ry="5" fill="#fff" stroke="#cfe0ea" stroke-width=".5" transform="rotate(' + k * 45 + ')"/>'; o += '<circle r="3" fill="#ffc928"/></g>'; }
+      return o;
+    },
+    deniz: function () { return '<defs><radialGradient id="gun"><stop offset="0" stop-color="#fff3a6"/><stop offset=".4" stop-color="#ffe066" stop-opacity=".8"/><stop offset="1" stop-color="#ffe066" stop-opacity="0"/></radialGradient></defs><circle cx="60" cy="280" r="95" fill="url(#gun)"/><path d="M0 418Q60 406 120 418T240 418T360 418T480 418T600 418T720 418T840 418T960 418V540H0z" fill="#7cdde2"/><path d="M0 446Q70 434 140 446T280 446T420 446T560 446T700 446T840 446T980 446V540H0z" fill="#58cdd6"/><path d="M0 500Q200 474 460 500T960 490V540H0z" fill="#fff"/><path d="M0 507Q200 482 460 507T960 497V540H0z" fill="#ffe7b0"/><g transform="translate(246 440)"><path d="M-26 0H26L18 11H-18z" fill="#e8663c"/><path d="M-1 -4V-50L22 -4zM-4 -4V-42L-22 -4z" fill="#fff" stroke="#8cc9d2"/></g>'; },
+    bulut: function () { var r = rasgele(19), o = '<g stroke="#b9cfec" stroke-linecap="round">'; for (var i = 0; i < 20; i++) { o += '<g transform="translate(' + (r() * 960).toFixed(0) + ' ' + (240 + r() * 290).toFixed(0) + ') scale(' + (0.5 + r() * 0.8).toFixed(2) + ')" opacity="' + (0.35 + r() * 0.4).toFixed(2) + '">'; for (var k = 0; k < 6; k++) o += '<path d="M0 0V-14M0 -9l-4 -4M0 -9l4 -4" transform="rotate(' + k * 60 + ')" fill="none" stroke-width="1.6"/>'; o += '</g>'; } return o + '</g>'; },
+    limon: function () {
+      var dilim = function (x, y, s, a) { var o = '<g transform="translate(' + x + ' ' + y + ') scale(' + s + ') rotate(' + a + ')"><circle r="50" fill="#ffd42e"/><circle r="45" fill="#fffbe0"/>'; for (var k = 0; k < 8; k++) o += '<path d="M0 -5L-14 -36Q0 -46 14 -36z" fill="#ffe35c" transform="rotate(' + k * 45 + ')"/>'; return o + '</g>'; };
+      return '<g opacity=".75">' + dilim(20, 500, 1.2, 10) + dilim(345, 505, 0.8, 30) + dilim(925, 520, 1, 5) + dilim(262, 262, 0.35, 0) + '</g><path d="M392 476q26 -26 46 -4q-20 22 -46 4z" fill="#7fc241" opacity=".7"/>';
+    },
+    gunduz: function () {
+      var r = rasgele(31), o = '<defs><linearGradient id="gsu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>';
+      [80, 260, 470, 700, 860].forEach(function (x, i) { o += '<path d="M' + x + ' 0h' + (40 + i * 8) + 'l-70 470h-90z" fill="url(#gsu)"/>'; });
+      o += '<g fill="none" stroke-linecap="round" opacity=".85">';
+      for (var i = 0; i < 46; i++) { var x = i < 30 ? r() * 440 : 780 + r() * 180, h = 40 + r() * 100, e = (r() - 0.5) * 34; o += '<path d="M' + x.toFixed(0) + ' 532q' + e.toFixed(0) + ' -' + (h / 2).toFixed(0) + ' ' + (e * 0.3).toFixed(0) + ' -' + h.toFixed(0) + '" stroke="' + ['#4cbf62', '#7ed957', '#a5e05a', '#ef8a80'][(r() * 3.3) | 0] + '" stroke-width="' + (2 + r() * 4).toFixed(1) + '"/>'; }
+      o += '</g><path d="M0 524Q240 502 480 522T960 516V540H0z" fill="#f5dfac"/>';
+      for (i = 0; i < 26; i++) o += '<circle cx="' + (i < 18 ? 20 + r() * 400 : 760 + r() * 190).toFixed(0) + '" cy="' + (250 + r() * 260).toFixed(0) + '" r="' + (1.5 + r() * 4.5).toFixed(1) + '" fill="#fff" fill-opacity=".6" stroke="#4fc0b4" stroke-opacity=".6"/>';
+      [[318, 470, 1.1, '#ff7a3d'], [372, 452, 0.9, '#ffb52e'], [30, 300, 1, '#ff7a3d'], [285, 480, 0.8, '#ff5f7e']].forEach(function (f) { o += '<g transform="translate(' + f[0] + ' ' + f[1] + ') scale(' + f[2] + ')"><path d="M0 0q12 -12 30 0q-18 12 -30 0zM2 0l-11 -8v16z" fill="' + f[3] + '"/><path d="M12 -6q3 6 0 12" stroke="#fff" stroke-width="2.5" fill="none"/><circle cx="24" cy="-1.500" r="1.4" fill="#21343a"/></g>'; });
+      return o;
+    },
+    lavanta: function () {
+      var r = rasgele(53), o = bulutlar([[120, 250, 0.8], [30, 440, 0.6]]) + '<path d="M0 506Q240 470 500 502T960 492V540H0z" fill="#d9c8f8"/>';
+      for (var i = 0; i < 44; i++) { var x = i < 30 ? r() * 430 : 780 + r() * 180, h = 34 + r() * 46, y = 540 - h; o += '<path d="M' + x.toFixed(0) + ' 540V' + y.toFixed(0) + '" stroke="#8fb58a" stroke-width="1.6"/>'; for (var k = 0; k < 6; k++) o += '<ellipse cx="' + (x + (k % 2 ? 2.4 : -2.4)).toFixed(1) + '" cy="' + (y + k * 4.5).toFixed(1) + '" rx="3.4" ry="3" fill="' + (k % 3 ? '#a47be8' : '#c4a5f5') + '"/>'; }
+      return o;
+    },
+    seftali: function () { return '<g opacity=".7"><circle cx="70" cy="500" r="120" fill="#ffcaa8"/><circle cx="330" cy="560" r="120" fill="#ffb893"/><circle cx="930" cy="520" r="110" fill="#ffb893"/><circle cx="250" cy="260" r="46" fill="#ffe1cc"/></g><g transform="translate(345 482)"><path d="M0 -24C-30 -40 -44 -8 -30 14C-20 30 -6 32 0 26C6 32 20 30 30 14C44 -8 30 -40 0 -24z" fill="#ff9d6e"/><path d="M0 -24Q-12 4 0 26" stroke="#ec7a4b" stroke-width="2.5" fill="none"/><path d="M0 -26Q10 -46 32 -40Q22 -22 0 -26z" fill="#7dba5a"/></g>'; },
+    seker: function () { var o = '<g fill="none" stroke-width="13" opacity=".6">'; ['#ff9db8', '#ffc48a', '#ffe680', '#a6e8b0', '#9cd2ff', '#cbb0ff'].forEach(function (c, i) { o += '<circle cx="250" cy="560" r="' + (215 - i * 13) + '" stroke="' + c + '"/>'; }); return o + '</g>' + bulutlar([[0, 500, 1], [385, 500, 0.8], [850, 480, 0.8]]); },
     kagit: function () { var o = '<g stroke="#8a6a3a" stroke-opacity=".13">'; for (var y = 74; y < 540; y += 20) o += '<path d="M0 ' + y + 'H960"/>'; return o + '</g><path d="M42 0V540" stroke="#c0392b" stroke-opacity=".22"/><g fill="none" stroke="#7a4a1e"><circle cx="352" cy="474" r="42" stroke-opacity=".16" stroke-width="5"/><circle cx="354" cy="472" r="46" stroke-opacity=".1" stroke-width="2"/></g>'; },
     adacayi: function () {
       var dal = function (x, y, a, s, n) { var o = '<g transform="translate(' + x + ' ' + y + ') rotate(' + a + ') scale(' + s + ')"><path d="M0 0Q8 -90 0 -190" stroke="#3f6b4d" stroke-width="3" fill="none"/>'; for (var i = 1; i < n; i++) { var t = -i * 190 / n; o += '<path d="M2 ' + t + 'q22 -26 48 -20q-14 26 -48 20zM2 ' + (t + 8) + 'q-22 -26 -48 -20q14 26 48 20z" fill="#4b7d5a"/>'; } return o + '</g>'; };
@@ -73,7 +110,7 @@
   function degiskenler(t) {
     var k = t.koyu, B = '#ffffff', S = '#000000', y = t.yuzey, v = {}, z = t.zemin;
     var dugme = function (r) { return 'linear-gradient(155deg, ' + mix(r, B, 0.03) + ' 0%, ' + mix(r, S, 0.07) + ' 55%, ' + mix(r, S, 0.28) + ' 100%)'; };
-    v['--bg'] = t.id === 'gunbatimi' ? 'linear-gradient(180deg, ' + z[0] + ' 0%, ' + z[1] + ' 45%, ' + z[2] + ' 82%, ' + z[3] + ' 100%)' : 'linear-gradient(135deg, ' + z[0] + ' 0%, ' + z[1] + ' 30%, ' + z[2] + ' 62%, ' + z[3] + ' 100%)';
+    v['--bg'] = t.id === 'gunbatimi' || t.dikey ? 'linear-gradient(180deg, ' + z[0] + ' 0%, ' + z[1] + ' 45%, ' + z[2] + ' 82%, ' + z[3] + ' 100%)' : 'linear-gradient(135deg, ' + z[0] + ' 0%, ' + z[1] + ' 30%, ' + z[2] + ' 62%, ' + z[3] + ' 100%)';
     v['--bg-solid'] = z[3];
     v['--surf'] = 'linear-gradient(165deg, ' + mix(y, B, k ? 0.06 : 0.7) + ' 0%, ' + mix(y, k ? S : t.panel, k ? 0.12 : 0.13) + ' 100%)';
     v['--surf-modal'] = 'linear-gradient(165deg, ' + mix(y, B, k ? 0.05 : 0.4) + ' 0%, ' + mix(y, k ? S : t.panel, k ? 0.15 : 0.2) + ' 100%)';
@@ -90,6 +127,8 @@
     v['--done'] = k ? dik('#1f5a33', '#17452a') : dik('#e9fbe6', '#b4e6ac');
     v['--panel'] = dik(mix(t.panel, B, k ? 0.08 : 0.01), mix(t.panel, S, 0.16)); v['--panel-solid'] = t.panel;
     v['--bar'] = dik(mix(t.panel, S, k ? 0.3 : 0.42), mix(t.panel, S, k ? 0.5 : 0.58));
+    v['--pfg'] = '#f8fafc'; v['--pfg2'] = '#d5dce6'; v['--pwarn'] = '#ffe58a'; v['--psh'] = '0 1px 2px rgba(15,23,42,.75)'; v['--pbtn'] = 'rgba(0,0,0,.35)';
+    v['--gfg'] = '#f8fafc'; v['--gfg2'] = '#d5dce6'; v['--gsh'] = '0 0 10px ' + t.ibre; v['--gok'] = '#34d399'; v['--ggoal'] = '#fbbf24'; v['--gtick'] = '#94a3b8'; v['--gseg'] = 'rgba(148,163,184,.24)'; v['--grim'] = 'rgba(186,214,248,.48)';
     v['--ovl'] = alfa(mix(t.panel, S, 0.45), 0.8);
     v['--line'] = k ? dik(mix(y, S, 0.5), mix(y, S, 0.38)) : dik(B, mix(y, B, 0.2)); v['--line-solid'] = k ? mix(y, S, 0.44) : B;
     v['--line-fg'] = t.yazi; v['--line-ok'] = k ? '#6ee787' : '#15803d'; v['--cur'] = alfa(t.vurgu, k ? 0.34 : 0.16);
@@ -102,6 +141,12 @@
     v['--g1'] = mix(t.panel, S, 0.52); v['--g2'] = mix(t.panel, S, 0.72); v['--g3'] = mix(t.panel, S, 0.84); v['--gl'] = t.ibre;
     v['--g-games'] = dugme(t.oyun); v['--g-piano'] = dugme(t.piyano); v['--g-daily'] = dugme(t.gorev); v['--c-games'] = mix(t.oyun, B, 0.5); v['--c-piano'] = mix(t.piyano, B, 0.5);
     v['--hand'] = t.el; v['--ico'] = t.simge || 'none'; v['--week'] = k ? mix(t.vurgu, y, 0.15) : t.id === 'klasik' ? '#2a78d6' : t.vurgu;
+    if (t.ferah) { // yazma paneli, alt şeritler, gösterge ve simge zeminleri de açık renk
+      v['--panel'] = v['--bar'] = dik(mix(t.panel, B, 0.72), mix(t.panel, B, 0.5)); v['--panel-solid'] = mix(t.panel, B, 0.5); v['--ovl'] = alfa(mix(t.vurgu, S, 0.3), 0.82);
+      v['--pfg'] = t.yazi; v['--pfg2'] = mix(t.yazi, B, 0.14); v['--pwarn'] = '#a01818'; v['--psh'] = 'none'; v['--pbtn'] = 'rgba(255,255,255,.75)';
+      v['--g1'] = B; v['--g2'] = mix(t.panel, B, 0.84); v['--g3'] = mix(t.panel, B, 0.62); v['--gfg'] = t.yazi; v['--gfg2'] = mix(t.yazi, B, 0.14); v['--gsh'] = 'none'; v['--gok'] = '#0a6b45'; v['--ggoal'] = '#a03c00'; v['--gtick'] = mix(t.yazi, B, 0.2); v['--gseg'] = alfa(mix(t.panel, S, 0.3), 0.32); v['--grim'] = mix(t.panel, B, 0.15);
+      v['--ico'] = 'invert(1) hue-rotate(180deg) saturate(1.3) brightness(1.12)'; v['--logo'] = alfa(t.yazi, 0.3);
+    }
     return v;
   }
 
@@ -111,7 +156,7 @@
     if (simdi === t) return; simdi = t;
     Object.keys(v).forEach(function (k) { s.setProperty(k, v[k]); });
     s.colorScheme = t.koyu ? 'dark' : 'light';
-    document.body.classList.toggle('dark', !!t.koyu); document.body.setAttribute('data-tema', t.id);
+    document.body.classList.toggle('dark', !!t.koyu); document.body.classList.toggle('ferah', !!t.ferah); document.body.setAttribute('data-tema', t.id);
     document.getElementById('theme-deco').innerHTML = SUS[t.id] ? SUS[t.id]() : '';
   }
 

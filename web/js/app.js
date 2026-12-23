@@ -599,19 +599,19 @@
       '<radialGradient id="gsegbg" cx=".4" cy=".3" r=".85"><stop offset="0" style="stop-color:var(--g1)"/><stop offset=".7" style="stop-color:var(--g2)"/><stop offset="1" style="stop-color:var(--g3)"/></radialGradient>' +
       '<radialGradient id="gsegin" cx=".4" cy=".3" r=".8"><stop offset="0" style="stop-color:var(--g1)"/><stop offset="1" style="stop-color:var(--g3)"/></radialGradient>' +
       '</defs>';
-    s += '<circle cx="105" cy="105" r="102" fill="url(#gsegbg)" stroke="rgba(186,214,248,.48)" stroke-width="2" filter="drop-shadow(0 4px 10px rgba(10,18,34,.42))"/>';
+    s += '<circle cx="105" cy="105" r="102" fill="url(#gsegbg)" style="stroke:var(--grim)" stroke-width="2" filter="drop-shadow(0 4px 10px rgba(10,18,34,.3))"/>';
     for (var i = 0; i < GAUGE_SEGS; i++) {
       var a = -130 + (260 * i / (GAUGE_SEGS - 1));
       var p1 = polar(105, 105, 92, a), p2 = polar(105, 105, 76, a);
-      s += '<line class="g-seg" data-i="' + i + '" x1="' + p1[0].toFixed(1) + '" y1="' + p1[1].toFixed(1) + '" x2="' + p2[0].toFixed(1) + '" y2="' + p2[1].toFixed(1) + '" style="stroke:rgba(148,163,184,.24)" stroke-width="5.2" stroke-linecap="round"/>';
+      s += '<line class="g-seg" data-i="' + i + '" x1="' + p1[0].toFixed(1) + '" y1="' + p1[1].toFixed(1) + '" x2="' + p2[0].toFixed(1) + '" y2="' + p2[1].toFixed(1) + '" style="stroke:var(--gseg)" stroke-width="5.2" stroke-linecap="round"/>';
     }
     for (var v = 0; v <= GAUGE_MAX; v += GAUGE_MAX / 5) {
       var t = polar(105, 105, 65, gaugeAngle(v));
-      s += '<text x="' + t[0].toFixed(1) + '" y="' + (t[1] + 3.5).toFixed(1) + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="#94a3b8" font-family="DejaVu Sans, Verdana, sans-serif">' + v + '</text>';
+      s += '<text x="' + t[0].toFixed(1) + '" y="' + (t[1] + 3.5).toFixed(1) + '" text-anchor="middle" font-size="9.5" font-weight="700" style="fill:var(--gtick)" font-family="DejaVu Sans, Verdana, sans-serif">' + v + '</text>';
     }
     if (gaugeGoal) {
       var g1 = polar(105, 105, 99, gaugeAngle(gaugeGoal)), g2 = polar(105, 105, 71, gaugeAngle(gaugeGoal));
-      s += '<line x1="' + g1[0].toFixed(1) + '" y1="' + g1[1].toFixed(1) + '" x2="' + g2[0].toFixed(1) + '" y2="' + g2[1].toFixed(1) + '" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/><text x="105" y="178" text-anchor="middle" font-size="11" font-weight="700" fill="#fbbf24" font-family="DejaVu Sans, Verdana, sans-serif">hedef ' + gaugeGoal + '</text>';
+      s += '<line x1="' + g1[0].toFixed(1) + '" y1="' + g1[1].toFixed(1) + '" x2="' + g2[0].toFixed(1) + '" y2="' + g2[1].toFixed(1) + '" style="stroke:var(--ggoal)" stroke-width="4" stroke-linecap="round"/><text x="105" y="178" text-anchor="middle" font-size="11" font-weight="700" style="fill:var(--ggoal)" font-family="DejaVu Sans, Verdana, sans-serif">hedef ' + gaugeGoal + '</text>';
     }
     s += '<circle class="g-ring" cx="105" cy="105" r="53" fill="url(#gsegin)" style="stroke:var(--gl)" stroke-opacity=".7" stroke-width="1.6"/>';
     g.innerHTML = s;
@@ -626,11 +626,11 @@
     var lit = v > 0 ? Math.max(1, Math.round(ratio * GAUGE_SEGS)) : 0;
     $$('#gauge .g-seg').forEach(function (el, i) {
       if (i < lit) {
-        var col = reached ? '#34d399' : 'var(--gl)';
+        var col = reached ? 'var(--gok)' : 'var(--gl)';
         el.style.stroke = col;
         el.style.filter = 'drop-shadow(0 0 3px ' + col + ')';
       } else {
-        el.style.stroke = 'rgba(148,163,184,.24)';
+        el.style.stroke = 'var(--gseg)';
         el.style.filter = '';
       }
     });

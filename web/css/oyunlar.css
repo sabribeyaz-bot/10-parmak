@@ -23,7 +23,7 @@
 .gtxt { display: flex; flex-direction: column; gap: 4px; font-size: 11px; line-height: 14px; }
 .gtxt b { font-size: 16px; font-weight: 700; line-height: 18px; }
 .gtxt em { font-style: normal; color: var(--acc); font-weight: 600; }
-.gopts { position: absolute; left: 8px; top: 502px; width: 944px; height: 30px; padding: 0 12px; display: flex; align-items: center; gap: 28px; color: #f4f6fa; font-size: 12px;
+.gopts { position: absolute; left: 8px; top: 502px; width: 944px; height: 30px; padding: 0 12px; display: flex; align-items: center; gap: 28px; color: var(--pfg); font-size: 12px;
   background: var(--panel); box-shadow: 1px 2px 3px rgba(30,40,60,.45), inset 1px 1px 0 rgba(255,255,255,.25); }
 .gopts > span, .gwho { display: flex; align-items: center; gap: 12px; }
 .gopts label, .gwho label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
@@ -47,7 +47,7 @@
 .lvl.done { border-color: var(--ok); background: var(--done); }
 .lvl.cur { border-color: var(--acc); box-shadow: 0 0 0 2px var(--acc); }
 .lvl:hover, .lvl:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
-#level-info { position: absolute; left: 8px; top: 480px; width: 944px; height: 50px; padding: 6px 14px; border-radius: 12px; font-size: 13px; line-height: 19px; color: #f4f6fa; background: var(--bar); box-shadow: 0 3px 8px rgba(15,23,42,.25); }
+#level-info { position: absolute; left: 8px; top: 480px; width: 944px; height: 50px; padding: 6px 14px; border-radius: 12px; font-size: 13px; line-height: 19px; color: var(--pfg); background: var(--bar); box-shadow: 0 3px 8px rgba(15,23,42,.25); }
 
 /* ---------- ağda yarış ---------- */
 #net-body { position: absolute; left: 8px; top: 96px; width: 944px; height: 434px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -116,8 +116,8 @@ body.no-keyboard .game-kb { display: none; }
 /* Zorluk seçimi: oyun menüsünde ve seviye ekranında */
 .zor { display: flex; align-items: center; gap: 4px; }
 .zor span { margin-right: 4px; }
-.zor button { height: 22px; padding: 0 11px; border: 1px solid #64748b; border-radius: 7px; font: 600 12px "Segoe UI", sans-serif; color: #e2e8f0; background: rgba(0,0,0,.35); cursor: pointer; }
+.zor button { height: 22px; padding: 0 11px; border: 1px solid #64748b; border-radius: 7px; font: 600 12px "Segoe UI", sans-serif; color: var(--pfg); background: var(--pbtn); cursor: pointer; }
 .zor button:hover { border-color: #7dd3fc; }
 .zor button.on { color: var(--acc-fg); border-color: var(--acc); background: var(--acc); }
-.zor-lv { position: absolute; right: 22px; top: 493px; color: #f4f6fa; font-size: 12px; }
+.zor-lv { position: absolute; right: 22px; top: 493px; color: var(--pfg); font-size: 12px; }
 #level-info { padding-right: 270px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
