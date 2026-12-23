@@ -1,0 +1,25 @@
+# web/ degisince tek dosyalik surumu (exe icermez) yeniden uretir ve main'e ekler.
+name: Tek dosyalik surum
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', 'araclar/tek_dosya.py']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: tek-dosya
+jobs:
+  uret:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          python3 araclar/tek_dosya.py
+          git add -A '*_tek_dosya.html' README.md
+          git diff --cached --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -q -m 'Tek dosyalık sürüm güncellendi'
+          git pull -q --rebase origin main
+          git push -q origin HEAD:main

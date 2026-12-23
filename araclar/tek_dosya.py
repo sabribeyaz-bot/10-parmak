@@ -40,4 +40,7 @@ cikti = kok / f'10_Parmak_{surum}_tek_dosya.html'
 for eski in kok.glob('10_Parmak_*_tek_dosya.html'):
     eski.unlink()
 cikti.write_text(html, 'utf-8', newline='\n')
+oku = kok / 'README.md'  # indirme bağlantısı hep son sürümü göstersin
+if oku.exists():
+    oku.write_text(re.sub(r'10_Parmak_[\d.]+_tek_dosya\.html', cikti.name, oku.read_text('utf-8')), 'utf-8', newline='\n')
 print(cikti.name, cikti.stat().st_size)

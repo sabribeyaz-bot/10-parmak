@@ -1,13 +1,10 @@
-# Kurulum dosyasini GitHub'in Windows makinesinde uretir, orada kurup dener, sonra main'e ekler.
-# Surum numarasi (web/index.html) degisince kendiliginden calisir; Actions sayfasindan elle de baslatilabilir.
+# Kurulum exe'sini GitHub'in Windows makinesinde uretir ve orada kurup dener. Yalnizca elle baslatilir.
+# Exe depoya eklenmez: imzasiz oldugu icin Defender 2.3 kurulumunu Trojan:Win32/Sabsik.FL.A!ml diye engelledi.
 name: Kurulum dosyasi
 on:
-  push:
-    branches: [main]
-    paths: ['web/index.html', '.github/workflows/kurulum.yml']
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 concurrency: kurulum
 jobs:
   kurulum:
@@ -71,17 +68,9 @@ jobs:
           Stop-Process -Id $y.Id -Force -ErrorAction SilentlyContinue
           if ("$ok" -notmatch 'ok') { throw "Ag yardimcisi yanit vermedi: $ok" }
           'Ag yardimcisi yanit verdi'
-      - name: main'e ekle
+      - name: Exe'yi calismanin sonucuna ekle
         if: steps.surum.outputs.yap == 'true'
-        run: |
-          $ErrorActionPreference = 'Continue'
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          Get-ChildItem '10_Parmak_Kurulum_*.exe' | Where-Object { $_.Name -ne '${{ steps.surum.outputs.ad }}' } | ForEach-Object { git rm -q $_.Name }
-          python araclar\tek_dosya.py
-          git add -A '*_tek_dosya.html' '${{ steps.surum.outputs.ad }}'
-          git commit -q -m "S$([char]252)r$([char]252)m ${{ steps.surum.outputs.surum }} kurulum dosyas$([char]305)"
-          git pull -q --rebase origin main
-          git push -q origin HEAD:main
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          git status --short
+        uses: actions/upload-artifact@v4
+        with:
+          name: kurulum
+          path: ${{ steps.surum.outputs.ad }}

@@ -1,2 +1,9 @@
 # Windows komut dosyalari satir sonlariyla (CRLF) aynen saklanir
 *.cmd -text
+
+# GitHub'in "Download ZIP" paketi yalnizca programi icersin: exe ve gelistirme dosyalari depoda kalir, pakete girmez
+*.exe export-ignore
+/hotkey_10_parmak- export-ignore
+/arsiv export-ignore
+/araclar export-ignore
+/.github export-ignore
