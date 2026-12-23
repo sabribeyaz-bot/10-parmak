@@ -35,6 +35,7 @@
     avci: ['25', 'Harf avcısı', 'Bir Harf avında 25 altın harf yakalayın.'],
     hepsi: ['Hepsi', 'Hepsini denedi', 'Menüdeki oyunların hepsini oynayın.'],
     seviye10: ['10', '10 seviye', 'Oyunlarda toplam 10 seviye geçin.'],
+    kupa: ['K', 'Kupa sahibi', 'Bilgisayara karşı turnuvada şampiyon olun.'],
     ag: ['1.', 'Ağ birincisi', 'Aynı ağdaki arkadaşlarınızla yarışıp birinci olun.']
   };
   var FINGER = {
@@ -51,7 +52,7 @@
     if (!SETS[g.prefs.set]) g.prefs.set = 'ogrendigim';
     g.scores = g.scores || {}; g.plays = g.plays || {}; g.badges = g.badges || {};
     g.words = g.words || 0;
-    g.net = g.net || { races: 0, wins: 0 };
+    g.net = g.net || { races: 0, wins: 0 }; g.cup = g.cup || { n: 0, wins: 0 }; // cup: bilgisayara karşı turnuvalar
     g.piano = Object.assign({ src: 'ders', hint: true, songs: {} }, g.piano); // piyano.js; songs: { şarkı: { st: yıldız, sp: hız, n: kaç kez } }
     g.daily = g.daily || { days: {} }; // gunluk.js; days: { '2026-12-23': puan }
     g.akv = g.akv || { harf: 0 };         // akvaryuma bugüne kadar yazılan doğru harf (yenioyunlar.js)
@@ -60,7 +61,8 @@
   }
   function gdata() { return fixGames(APP.user()); }
   // Puanlı oyunların 1.3'teki seviyesiz skorları yeni skorlarla kıyaslanamaz; listenin sonunda durur, rekor sayılmaz.
-  function comparable(id, r) { return !!r.n || id === 'yaris' || id === 'sprint'; }
+  // Karışık oyunun puanlaması 2.5'te değişti (p: 2); önceki skorları da rekor sayılmaz.
+  function comparable(id, r) { return id === 'karisik' ? r.p === 2 : !!r.n || id === 'yaris' || id === 'sprint'; }
   function sortScores(id, a) { return a.sort(function (x, y) { return comparable(id, y) - comparable(id, x) || y.s - x.s || x.t - y.t; }).slice(0, 10); }
   function best(g, id) { var r = g.scores[id] && g.scores[id][0]; return r && comparable(id, r) ? r.s : 0; }
 
@@ -108,7 +110,7 @@
     balon: function (n) { return countFor(n, 'balon', at(n, 35, 50, 60, 70), 10, 50, n <= 20 ? 1.6 : 0); },
     av: function (n) { return Math.round(60 / huntWait(n) * at(n, 0.7, 0.78, 0.84, 0.9)); },
     yaris: function (n) { return Math.round(rateOf(n, 'yaris') * 0.94); }, sprint: function (n) { return rateOf(n, 'sprint'); }, duvar: wallRate,
-    karisik: function (n) { return Math.round(rateOf(n, 'karisik') * at(n, 2.2, 2.7, 3, 3.3)) * 10; }
+    karisik: function (n) { return Math.round(rateOf(n, 'karisik') * at(n, 2.3, 2.4, 1.9, 1.85)) * 10; }
   };
   var GOALTEXT = {}; // sonradan eklenen oyunların hedef cümleleri
   function goalText(id, n) {
@@ -140,6 +142,7 @@
     a.akv.harf = Math.max(APP.num(a.akv.harf), APP.num(b.akv.harf));
     a.words = Math.max(a.words, b.words); if (b.tempo.t > a.tempo.t) a.tempo = b.tempo;
     ['races', 'wins'].forEach(function (k) { a.net[k] = Math.max(a.net[k], b.net[k]); });
+    ['n', 'wins'].forEach(function (k) { a.cup[k] = Math.max(a.cup[k], b.cup[k]); });
   };
 
   // ------------------------------------------------------------------ kelime seçimi
@@ -458,6 +461,7 @@
   };
 
   // ---------------------------------------------- 3) Harf avı
+  var AV = { gold: 10, plain: 5 }; // karışık oyunda ve günlük görevde harf puanı; öteki oyunlarla dengeli olsun
   MAKE.av = function () {
     var weak = weakLetters(), items = [], wait = 0, stat = {}, golds = 0, caught = 0, lastCh = '', goal = GOAL.av(LV);
     // Orta düzeyden itibaren büyük harfler ve işaretler, ileri düzeyde rakamlar da düşer
@@ -467,6 +471,7 @@
     weak.keys.forEach(function (k) { stat[k] = { hit: 0, miss: 0 }; });
     function urgent() { return items.slice().sort(function (a, b) { return b.y - a.y; })[0]; }
     return {
+      how: G.mixed ? 'Düşen harflere basın. Altın harf ' + AV.gold + ', diğerleri ' + AV.plain + ' puan. Yanlış tuş 5 puan götürür.' : '',
       limit: 60, weak: weak, stat: stat, won: function () { return caught >= goal; }, golds: function () { return golds; },
       update: function (dt) {
         wait -= dt;
@@ -479,7 +484,7 @@
         }
         items.slice().forEach(function (it) {
           it.y += it.v * dt;
-          if (it.y > H) { items.splice(items.indexOf(it), 1); G.combo = 0; if (it.gold) stat[it.ch].miss++; if (G.mixed && it.gold) addScore(-20, it.x + it.s / 2, H - 20); }
+          if (it.y > H) { items.splice(items.indexOf(it), 1); G.combo = 0; if (it.gold) stat[it.ch].miss++; if (G.mixed && it.gold) addScore(-5, it.x + it.s / 2, H - 20); }
         });
       },
       key: function (ch) {
@@ -487,7 +492,7 @@
         if (!it) { bad(); addScore(-5, W / 2, H - 30); return; }
         items.splice(items.indexOf(it), 1); G.hits++; caught++; good();
         if (it.gold) { stat[ch].hit++; golds++; }
-        addScore(Math.round((it.gold ? 50 : 10) * comboMult()), it.x + it.s / 2, it.y); burst(it.x + it.s / 2, it.y + it.s / 2, it.gold ? '#ffc531' : '#dfe9ff', it.gold ? 'altin' : ''); APP.SND.key(); if (it.gold) APP.SND.pop();
+        addScore(Math.round((G.mixed ? it.gold ? AV.gold : AV.plain : it.gold ? 50 : 10) * comboMult()), it.x + it.s / 2, it.y); burst(it.x + it.s / 2, it.y + it.s / 2, it.gold ? '#ffc531' : '#dfe9ff', it.gold ? 'altin' : ''); APP.SND.key(); if (it.gold) APP.SND.pop();
       },
       hint: function () { var it = urgent(); return it ? it.ch : null; },
       info: function () { return caught + (G.mixed ? '' : ' / ' + goal) + ' harf, ' + golds + ' altın'; },
@@ -731,7 +736,7 @@
     G.limit = G.mixed ? mix.limit || 30 : (G.g.limit || 0);
     $('#game-title').textContent = (G.mixed ? (mix.title || 'Karışık oyun') + ' ' + (mix.i + 1) + '/' + mix.order.length + ': ' : '') + GAMES[id].name + ' • ' + levelName(LV);
     $('#game-over').classList.add('hidden'); $('#game-pause').classList.add('hidden');
-    $('#game-how').textContent = GAMES[id].how;
+    $('#game-how').textContent = G.g.how || GAMES[id].how;
     paintHud(); draw();
     if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); }
     focusGame();
@@ -749,6 +754,7 @@
   function loop(t) {
     raf = 0; if (!G || !active()) return;
     var dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t;
+    if (G.state === 'run') APP.playTick(dt);
     if (!G.net && APP.modalOpen() && (G.state === 'run' || G.state === 'count')) pauseGame();
     if (G.net) { G.g.tick(); stepFx(dt); }
     else if (G.state === 'count') {
@@ -772,8 +778,8 @@
     }
   }
   function curScore() { return G.g.score && !G.mixed ? G.g.score() : mixScore(); }
-  // Karışık oyunda yarış ve sprint de puana çevrilir: doğru karakter başına 5 puan
-  function mixScore() { return G.g.stream ? G.g.stream.ok * 5 : G.score; }
+  // Karışık oyunda yarış ve sprint de puana çevrilir: doğru karakter başına 8 puan
+  function mixScore() { return G.g.stream ? G.g.stream.ok * 8 : G.score; }
   function acc() { var n = G.hits + G.errs; return n ? Math.round(G.hits / n * 1000) / 10 : 0; }
   function paintHud() {
     // tur bitince puan toplama eklenmiş olur; oyun bitince çarpanlı son puan gösterilir
@@ -827,7 +833,7 @@
   }
   function endGame() {
     if (G.state === 'over') return;
-    G.state = 'over'; G.endAt = performance.now();
+    G.state = 'over'; G.endAt = performance.now(); if (!mix) APP.playSave();
     var olcu = OLCU[G.id]; if (olcu && G.keyN >= 25) G.cpm = G.keyN * 60000 / G.keyMs * olcu;
     if (mix) {
       var s = mix.sum, sc = mixScore();
@@ -854,7 +860,7 @@
       L.done[n] = Math.max(before, stars); if (n < LAST) L.cur = n + 1;
     }
     if (played) {
-      var rec = { s: score, t: Date.now(), n: n, set: g.prefs.set, acc: acc(), sec: Math.round(G.t), w: G.words, kb: APP.fam(APP.user().layout), z: g.prefs.zorluk };
+      var rec = { s: score, t: Date.now(), n: n, set: g.prefs.set, acc: acc(), sec: Math.round(G.t), w: G.words, kb: APP.fam(APP.user().layout), z: g.prefs.zorluk }; if (id === 'karisik') rec.p = 2;
       g.scores[id] = sortScores(id, (g.scores[id] || []).concat([rec]));
       g.plays[id] = (g.plays[id] || 0) + 1; g.words += G.words;
       fresh = award(g, id, score);
@@ -901,6 +907,7 @@
       birinci: id === 'yaris' && G.g.won(), avci: id === 'av' && G.g.golds() >= 25,
       hepsi: ORDER.every(function (x) { return g.plays[x]; }),
       seviye10: Object.keys(g.levels).reduce(function (a, k) { return a + Object.keys(g.levels[k].done).length; }, 0) >= 10,
+      kupa: g.cup.wins > 0,
       ag: id === 'ag' && !G.g.coop && G.g.won()
     };
     Object.keys(TESTS).forEach(function (b) { tests[b] = TESTS[b](g, id, score, G); });
@@ -910,6 +917,7 @@
 
   // ------------------------------------------------------------------ oyun menüsü
   function openMenu() {
+    APP.playSave();
     var s = APP.session(); if (s && s.state === 'running') APP.pause();
     G = null; mix = null; fx = [];
     APP.show('screen-games'); view1('games-menu'); renderMenu();
@@ -953,13 +961,14 @@
       paintHud(); draw(); if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); }
       focusGame(); return G;
     },
-    finished: function (won) { // istatistik ve rozetler
-      var g = gdata(); if (!G.g.coop) { g.net.races++; if (won) g.net.wins++; } // birlikte oynanan oyunlar yarış sayılmaz
+    // cup: bilgisayara karşı turnuvada 1 tur bitti, 2 turnuva bitti; ağ yarışı sayılmaz
+    finished: function (won, cup) { // istatistik ve rozetler
+      var g = gdata(); APP.playSave(); if (cup) { if (cup > 1) { g.cup.n++; if (won) g.cup.wins++; } } else if (!G.g.coop) { g.net.races++; if (won) g.net.wins++; } // birlikte oynanan oyunlar yarış sayılmaz
       g.words += G.words;
-      var fresh = award(g, 'ag', 0); APP.save(); return fresh.map(function (b) { return BADGES[b][1]; });
+      var fresh = award(g, cup ? 'kupa' : 'ag', 0); APP.save(); return fresh.map(function (b) { return BADGES[b][1]; });
     }
   };
-  function leave() { G = null; mix = null; APP.show('screen-main'); APP.focusInput(); }
+  function leave() { APP.playSave(); APP.renderAll(); G = null; mix = null; APP.show('screen-main'); APP.focusInput(); }
   function renderMenu() {
     var g = gdata();
     $('#games-user').textContent = APP.user().name;
@@ -984,7 +993,7 @@
   // Seviye seçme ekranı: 99 seviyenin hepsi bir arada
   var picked = null;
   function openLevels(id) {
-    G = null; mix = null; picked = id; APP.show('screen-games'); view1('game-levels');
+    APP.playSave(); G = null; mix = null; picked = id; APP.show('screen-games'); view1('game-levels');
     syncTempo(); var L = myLv(id), cur = curLevel(id);
     $('#levels-title').textContent = GAMES[id].name; $('#levels-user').textContent = '★ ' + starsOf(id) + ' / ' + LAST * 3;
     $('#levels').innerHTML = Object.keys(APP.LEVELS).map(function (k) {
@@ -1005,7 +1014,7 @@
   var shown = 1;
   function paintZor() { var z = gdata().prefs.zorluk; $$('[data-zor]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-zor') === z); b.setAttribute('aria-pressed', b.getAttribute('data-zor') === z); }); }
   function showLevel(n) {
-    shown = n; paintZor(); var fresh = freshChars(n), words = lessonItems(n), note = GAMES[picked].note ? GAMES[picked].note : tipSet() ? 'Tıp terimleri' : wholeSet() ? 'Tüm harflerden karışık kelimeler' + (n > 80 ? ', büyük harf, noktalama ve sayılar' : n > 58 ? ', büyük harf ve noktalama' : '') : (fresh.length ? 'Yeni: ' + fresh.join(' ') + ' • ' : '') + 'Ders ' + n + ': ' + words.slice(-9).join(', ');
+    shown = n; paintZor(); var fresh = freshChars(n), words = lessonItems(n), note = GAMES[picked].note ? GAMES[picked].note : tipSet() ? 'Tıp terimleri' : wholeSet() ? 'Tüm harflerden karışık kelimeler' + (n > 80 ? ', büyük harf, noktalama ve sayılar' : n > 58 ? ', büyük harf ve noktalama' : '') : (fresh.length ? 'Yeni: ' + fresh.join(' ') + ' • ' : '') + 'Ders ' + n + ': ' + words.slice(-9).join(' · ');
     $('#level-info').innerHTML = '<b>' + levelName(n) + '</b> &nbsp; <small>' + esc(note.length > 95 ? note.slice(0, 94) + '…' : note) + '</small><br>Hedef: ' + esc(goalText(picked, n)) + ' <small>• tempo ' + rateOf(n, picked) + ' kar/dk' + (gdata().tempo.v ? ' (hızınız ' + Math.round(gdata().tempo.v) + ')' : '') + '</small>';
   }
   function scoresDialog() {

@@ -18,6 +18,7 @@
 <body>
 <div id="viewport">
 <div id="app">
+  <svg id="theme-deco" viewBox="0 0 960 540" aria-hidden="true"></svg>
 
   <!-- Ortak çizimler: araç çubuğu simgeleri -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -41,7 +42,7 @@
     <symbol id="i-switch" viewBox="0 0 40 40"><path d="M8 15h20l-4.5-4.5M32 25H12l4.5 4.5" fill="none" stroke="url(#g-cyan)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-exit" viewBox="0 0 40 40"><path d="M12 12l16 16M28 12L12 28" stroke="url(#g-red)" stroke-width="3.4" stroke-linecap="round"/></symbol>
     <symbol id="i-plus" viewBox="0 0 40 40"><path d="M20 9v22M9 20h22" stroke="url(#g-green)" stroke-width="3.6" stroke-linecap="round"/></symbol>
-    <symbol id="i-minus" viewBox="0 0 40 40"><path d="M9 20h22" stroke="url(#g-red)" stroke-width="3.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 40 40"><rect x="7.2" y="18.2" width="25.6" height="3.6" rx="1.8" fill="url(#g-red)"/></symbol>
     <symbol id="i-teacher" viewBox="0 0 40 40"><path d="M4 15l16-6.5L36 15l-16 6.5z" fill="url(#g-blue)" stroke="#bae6fd" stroke-width="1"/><path d="M11 18v7.5c4.5 3.8 13.5 3.8 18 0V18l-9 3.6z" fill="#3b82f6" opacity=".85"/><path d="M34 16v9.5" stroke="#fde047" stroke-width="2" stroke-linecap="round"/><circle cx="34" cy="27" r="2" fill="#fde047"/></symbol>
     <symbol id="i-backup" viewBox="0 0 40 40"><path d="M9 7h17l6 6v20a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z" fill="url(#g-blue)" opacity=".9"/><rect x="13" y="8" width="12" height="8" rx="1" fill="#e0f2fe"/><rect x="12" y="21" width="16" height="11" rx="1.5" fill="#f8fafc"/></symbol>
     <symbol id="i-ok" viewBox="0 0 40 40"><path d="M7 21l5-5 6 6L31 8l4 5-17 18z" fill="url(#g-green)" stroke="#0b6d12" stroke-width=".7"/></symbol>
@@ -72,22 +73,22 @@
     <svg class="bg-keyboard" viewBox="0 0 520 600" aria-hidden="true"></svg>
     <canvas class="splash-beam" id="splash-beam" width="1920" height="1080" aria-hidden="true"></canvas>
     <div class="logo splash-logo"><span class="logo-word">10 PARMAK KLAVYE</span></div>
-    <span class="splash-ver">Sürüm 2.4.2</span>
+    <span class="splash-ver">Sürüm 2.5</span>
     <button class="splash-go" id="splash-go">Geçmek için tıklayın</button>
   </section>
 
   <!-- ===== Kullanıcı seçimi ===== -->
   <section id="screen-users" class="screen">
     <svg class="bg-keyboard" viewBox="0 0 520 600" aria-hidden="true"></svg>
-    <div class="logo users-logo"><span class="logo-grid"></span><span class="logo-word">10 PARMAK</span><span class="logo-sub">on parmak klavye • Sürüm 2.4.2</span></div>
+    <div class="logo users-logo"><span class="logo-grid"></span><span class="logo-word">10 PARMAK</span><span class="logo-sub">on parmak klavye • Sürüm 2.5</span></div>
     <header class="toolbar">
-      <button class="tb" data-act="user-add" title="Kullanıcı ekle"><svg><use href="#i-plus"/></svg><span class="lbl">Kullanıcı ekle</span></button>
-      <button class="tb" data-act="user-del" title="Kullanıcı sil"><svg><use href="#i-minus"/></svg><span class="lbl">Kullanıcı sil</span></button>
-      <button class="tb" data-act="fullscreen" title="Tam ekran"><svg><use href="#i-full"/></svg><span class="lbl">Tam ekran</span></button>
-      <button class="tb" data-act="help" title="Yardım"><svg><use href="#i-help"/></svg><span class="lbl">Yardım</span></button>
-      <button class="tb" data-act="teacher" title="Öğretmen"><svg><use href="#i-teacher"/></svg><span class="lbl">Öğretmen</span></button>
-      <button class="tb" data-act="backup" title="Yedek"><svg><use href="#i-backup"/></svg><span class="lbl">Yedek</span></button>
-      <button class="tb" data-act="exit" title="Çıkış"><svg><use href="#i-exit"/></svg><span class="lbl">Çıkış</span></button>
+      <button class="tb img-tb" data-act="user-add" title="Kullanıcı ekle"><img src="img/tb_add.png" alt="Kullanıcı ekle"><span class="lbl">Ekle</span></button>
+      <button class="tb img-tb" data-act="user-del" title="Kullanıcı sil"><img src="img/tb_del.png" alt="Kullanıcı sil"><span class="lbl">Sil</span></button>
+      <button class="tb img-tb" data-act="fullscreen" title="Tam ekran"><img src="img/tb_full.png" alt="Tam ekran"><span class="lbl">Tam ekran</span></button>
+      <button class="tb img-tb" data-act="help" title="Yardım"><img src="img/tb_help.png" alt="Yardım"><span class="lbl">Yardım</span></button>
+      <button class="tb img-tb" data-act="teacher" title="Öğretmen"><img src="img/tb_teacher.png" alt="Öğretmen"><span class="lbl">Öğretmen</span></button>
+      <button class="tb img-tb" data-act="backup" title="Yedek"><img src="img/tb_backup.png" alt="Yedek"><span class="lbl">Yedek</span></button>
+      <button class="tb img-tb" data-act="exit" title="Çıkış"><img src="img/tb_exit.png" alt="Çıkış"><span class="lbl">Çıkış</span></button>
     </header>
     <div class="users-body">
       <h2 id="users-title">Başlamak için kullanıcı adınıza tıklayın</h2>
@@ -102,14 +103,15 @@
     <header class="toolbar main-toolbar">
       <button class="tb img-tb" data-act="open" title="Ders aç"><img src="img/tb_open.png" alt="Ders aç"><span class="lbl">Ders aç</span></button>
       <button class="tb img-tb" data-act="speedtest" title="Hız testi"><img src="img/tb_speed.png" alt="Hız testi"><span class="lbl">Hız testi</span></button>
-      <button class="tb img-tb" data-act="stats" title="İstatistikler"><img src="img/tb_stats.png" alt="İstatistikler"><span class="lbl">İstatistikler</span></button>
+      <button class="tb img-tb" data-act="stats" title="İstatistikler"><img src="img/tb_stats.png" alt="İstatistikler"><span class="lbl">İstatistik</span></button>
       <button class="tb img-tb" data-act="prefs" title="Tercihler"><img src="img/tb_prefs.png" alt="Tercihler"><span class="lbl">Tercihler</span></button>
+      <button class="tb img-tb" data-act="themes" title="Tema seç"><img src="img/tb_theme.png" alt="Tema"><span class="lbl">Tema</span></button>
       <button class="tb img-tb" data-act="fullscreen" title="Tam ekran"><img src="img/tb_full.png" alt="Tam ekran"><span class="lbl">Tam ekran</span></button>
       <button class="tb img-tb" data-act="help" title="Yardım"><img src="img/tb_help.png" alt="Yardım"><span class="lbl">Yardım</span></button>
-      <button class="tb img-tb" data-act="logoff" title="Kullanıcı değiştir"><img src="img/tb_switch.png" alt="Kullanıcı değiştir"><span class="lbl">Kullanıcı değiştir</span></button>
+      <button class="tb img-tb" data-act="logoff" title="Kullanıcı değiştir"><img src="img/tb_switch.png" alt="Kullanıcı değiştir"><span class="lbl">Kullanıcı</span></button>
       <button class="tb img-tb" data-act="exit" title="Çıkış"><img src="img/tb_exit.png" alt="Çıkış"><span class="lbl">Çıkış</span></button>
-      <button class="tb img-tb" data-act="prev-lesson" title="Önceki derse dön"><img src="img/tb_prev.png" alt="Önceki ders"><span class="lbl">Önceki ders</span></button>
-      <button class="tb img-tb" data-act="next-lesson" title="Sonraki derse geç"><img src="img/tb_next.png" alt="Sonraki ders"><span class="lbl">Sonraki ders</span></button>
+      <button class="tb img-tb" data-act="prev-lesson" title="Önceki derse dön"><img src="img/tb_prev.png" alt="Önceki ders"><span class="lbl">Önceki</span></button>
+      <button class="tb img-tb" data-act="next-lesson" title="Sonraki derse geç"><img src="img/tb_next.png" alt="Sonraki ders"><span class="lbl">Sonraki</span></button>
     </header>
 
     <button type="button" class="games-btn" data-act="games" title="Oyun menüsünü aç"><svg><use href="#i-games"/></svg>OYUNLAR</button>
@@ -117,14 +119,15 @@
     <button type="button" class="games-btn piano-btn" data-act="piano" title="Piyano modunu aç"><svg><use href="#i-piano"/></svg>PİYANO</button>
 
     <div class="field lesson-field"><span id="lesson-info">—</span><span id="lesson-status" class="status"></span></div>
-    <div class="field user-field"><span id="session-user">—</span></div>
+    <div class="field user-field"><button type="button" id="day-info" title="Haftalık özeti aç"><span id="day-text"></span><i><b id="day-bar"></b></i></button><span id="session-user">—</span></div>
 
     <div class="typing-panel" id="typing-panel">
-      <button class="round img-round go" id="btn-start" title="Başlat (Enter) / Duraklat (Esc)"><img src="img/btn_play.png" alt="Başlat"></button>
+      <button class="round img-round go" id="btn-start" title="Başlat (Enter) / Duraklat (Esc)"><img src="img/btn_play.png" alt="Başlat"><img class="run" src="img/btn_pause.png" alt="Duraklat"></button>
       <button class="round img-round stop" id="btn-stop" title="Durdur" disabled><img src="img/btn_stop.png" alt="Durdur"></button>
       <button id="btn-pause" class="hidden" disabled></button>
       <label class="lbl-sample">Örnek satırı</label>
       <div class="line sample" id="sample-line" aria-live="polite"></div>
+      <div class="next" id="next-line" aria-hidden="true"></div>
       <label class="lbl-input">Giriş satırı</label>
       <div class="progress-row"><span id="progress-text"></span><span class="sep">·</span><span id="time-text"></span><span class="sep">·</span><span id="target-text"></span></div>
       <div class="line input" id="input-line"><span class="caret"></span></div>
@@ -133,6 +136,7 @@
       <label class="opt o2"><input type="checkbox" id="opt-nobs"> Geri almayı yasakla</label>
       <label class="opt o3"><input type="checkbox" id="opt-block"> Hataları engelle</label>
       <label class="opt o4"><input type="checkbox" id="opt-show"> Hataları göster</label>
+      <label class="opt o5" title="Metnin üzerinde yazın, giriş satırı gizlenir"><input type="checkbox" id="opt-one"> Tek satırda yaz</label>
       <div class="overlay-count hidden" id="countdown"></div>
       <div class="overlay-pause hidden" id="pause-overlay">Duraklatıldı <button class="txtbtn" id="btn-resume">Devam (Esc)</button></div>
       <div class="caps-warn hidden" id="caps-warn">Caps Lock açık!</div>
@@ -142,6 +146,7 @@
       <svg viewBox="0 0 210 210" class="gauge" id="gauge" aria-label="Hız göstergesi"></svg>
       <div class="gauge-box" id="gauge-value">0</div>
       <div class="gauge-label">Ortalama<br>karakter/dk.</div>
+      <div class="gauge-wpm" id="gauge-wpm"></div>
       <div class="gauge-live" id="gauge-live"></div>
     </div>
 
@@ -154,6 +159,7 @@
         <label><input type="radio" name="layout" value="q3"><span>Q3</span></label>
       </div>
       <div class="kb-colors" id="kb-colors" title="Klavye rengi">
+        <button type="button" class="kbc" data-kbc="tema" title="Temanın klavye rengi"></button>
         <button type="button" class="kbc" data-kbc="obsidian" style="background:#24272e" title="Obsidyen (MX Keys S)"></button>
         <button type="button" class="kbc" data-kbc="silver" style="background:#dfe4ec" title="Gümüş"></button>
         <button type="button" class="kbc" data-kbc="navy" style="background:#1c2e4a" title="Gece Mavisi"></button>
@@ -173,10 +179,10 @@
   <!-- ===== Oyunlar ===== -->
   <section id="screen-games" class="screen" tabindex="-1">
     <header class="toolbar">
-      <button class="tb" id="games-back" title="Geri"><svg><use href="#i-left"/></svg><span class="lbl">Geri</span></button>
-      <button class="tb" id="games-scores" title="Skor tablosu"><svg><use href="#i-stats"/></svg><span class="lbl">Skor tablosu</span></button>
-      <button class="tb" data-act="fullscreen" title="Tam ekran"><svg><use href="#i-full"/></svg><span class="lbl">Tam ekran</span></button>
-      <button class="tb" data-act="help" title="Yardım"><svg><use href="#i-help"/></svg><span class="lbl">Yardım</span></button>
+      <button class="tb img-tb" id="games-back" title="Geri"><img src="img/tb_back.png" alt="Geri"><span class="lbl">Geri</span></button>
+      <button class="tb img-tb" id="games-scores" title="Skor tablosu"><img src="img/tb_stats.png" alt="Skor tablosu"><span class="lbl">Skorlar</span></button>
+      <button class="tb img-tb" data-act="fullscreen" title="Tam ekran"><img src="img/tb_full.png" alt="Tam ekran"><span class="lbl">Tam ekran</span></button>
+      <button class="tb img-tb" data-act="help" title="Yardım"><img src="img/tb_help.png" alt="Yardım"><span class="lbl">Yardım</span></button>
     </header>
 
     <div id="games-menu">
@@ -186,7 +192,7 @@
       <div id="games-top">
         <button type="button" id="daily-open" class="gtop"><span class="gtop-i" id="daily-day"></span><span><b>Günlük görev</b><small id="daily-text"></small></span></button>
         <button type="button" id="net-open" class="gtop"><span class="gtop-i"><svg><use href="#i-g-race"/></svg></span><span><b>Ağda oyna</b><small>Aynı ağda 2-4 kişi: yarışlar, piyano düellosu, birlikte zombi savunması</small></span></button>
-        <button type="button" id="cup-open" class="gtop"><span class="gtop-i"><svg><use href="#i-g-cup"/></svg></span><span><b>Turnuva</b><small>Ağda beş oyun arka arkaya, toplam puanla şampiyon belli olur</small></span></button>
+        <button type="button" id="cup-open" class="gtop"><span class="gtop-i"><svg><use href="#i-g-cup"/></svg></span><span><b>Turnuva</b><small>Bilgisayara karşı ya da ağda beş oyun, toplam puanla şampiyon belli olur</small></span></button>
       </div>
       <div class="gopts">
         <span>Kelimeler:
@@ -208,7 +214,7 @@
     </div>
 
     <div id="net-lobby" class="hidden">
-      <div class="field lesson-field"><span>Ağda yarış</span></div>
+      <div class="field lesson-field"><span id="net-title">Ağda yarış</span></div>
       <div class="field user-field"><span id="net-user"></span></div>
       <div id="net-body"></div>
     </div>
@@ -241,9 +247,9 @@
   <!-- ===== Piyano ===== -->
   <section id="screen-piano" class="screen" tabindex="-1">
     <header class="toolbar">
-      <button class="tb" id="piano-back" title="Geri"><svg><use href="#i-left"/></svg><span class="lbl">Geri</span></button>
-      <button class="tb" data-act="fullscreen" title="Tam ekran"><svg><use href="#i-full"/></svg><span class="lbl">Tam ekran</span></button>
-      <button class="tb" data-act="help" title="Yardım"><svg><use href="#i-help"/></svg><span class="lbl">Yardım</span></button>
+      <button class="tb img-tb" id="piano-back" title="Geri"><img src="img/tb_back.png" alt="Geri"><span class="lbl">Geri</span></button>
+      <button class="tb img-tb" data-act="fullscreen" title="Tam ekran"><img src="img/tb_full.png" alt="Tam ekran"><span class="lbl">Tam ekran</span></button>
+      <button class="tb img-tb" data-act="help" title="Yardım"><img src="img/tb_help.png" alt="Yardım"><span class="lbl">Yardım</span></button>
     </header>
 
     <div id="piano-menu">
@@ -308,6 +314,7 @@
 <script src="js/acilis_muzik.js"></script>
 <script src="js/klavye.js"></script>
 <script src="js/app.js"></script>
+<script src="js/temalar.js"></script>
 <script src="js/menuler.js"></script>
 <script src="js/cumleler.js"></script>
 <script src="js/grafik.js"></script>

@@ -62,7 +62,7 @@
   var R = null; // { host, ip, id, key, meta, players: {id: durum}, off, fails, my, rn, race }
   var timer = 0, cupTimer = 0, wantCup = false; // wantCup: oda turnuva düğmesinden açıldı
   function visible() { return !$('#net-lobby').classList.contains('hidden') && $('#screen-games').classList.contains('active'); }
-  function hostNow() { return performance.now() + R.off; } // yarışı kuran bilgisayarın saati (ms)
+  function hostNow() { return R.hold != null ? R.hold : performance.now() + R.off; } // yarışı kuran bilgisayarın saati (ms)
   function num(v, a, b) { v = +v; return v >= a && v <= b ? v : a; }
   function cleanPlayer(d) {
     if (!d || typeof d !== 'object') return null;
@@ -91,6 +91,7 @@
   function schedule(ms) { clearTimeout(timer); timer = setTimeout(sync, ms); }
   function sync() {
     if (!R) return;
+    if (R.local) { rivals(); onState(); if (R) schedule(R.meta.st === 'yaris' ? 100 : 600); return; }
     var me = R, f = { id: R.id, key: R.key, d: b64(R.my) }, t0 = performance.now();
     if (R.host) { f.meta = b64(R.meta); f.kilit = R.meta.st === 'oda' ? 0 : 1; } else f.ip = R.ip.replace(/\./g, '-');
     call('esitle', f, 4500).then(function (o) {
@@ -117,7 +118,7 @@
   function leave() {
     if (!R) return;
     var me = R; R = null; clearTimeout(timer); clearTimeout(cupTimer);
-    if (me.host) call('kapat').catch(function () {});
+    if (me.local) { /* ağ yok */ } else if (me.host) call('kapat').catch(function () {});
     else call('esitle', { ip: me.ip.replace(/\./g, '-'), id: me.id, key: me.key, d: '', bye: 1 }).catch(function () {});
     K.close(); $('#net-over').classList.add('hidden');
   }
@@ -184,7 +185,7 @@
     m.st = 'sonuc'; if (!m.cup) return;
     m.ids.forEach(function (id) { if (!m.cup.p[id]) m.cup.p[id] = [(R.last[id] || {}).n || 'Oyuncu', 0, 0]; });
     m.res.forEach(function (r, i) { if (!r.i) return; m.cup.p[r.id][1] += CUPPTS[i]; if (!i) m.cup.p[r.id][2]++; });
-    if (++m.cup.i < CUP.length) { clearTimeout(cupTimer); cupTimer = setTimeout(function () { if (R && R.host && R.meta === m && m.st === 'sonuc') begin(); }, CUPWAIT); }
+    if (++m.cup.i < CUP.length && !R.local) { clearTimeout(cupTimer); cupTimer = setTimeout(function () { if (R && R.host && R.meta === m && m.st === 'sonuc') begin(); }, CUPWAIT); }
   }
   function rank(a, b) { return (a.f || Infinity) - (b.f || Infinity) || b.i - a.i || 0; }
 
@@ -254,6 +255,7 @@
         return o;
       },
       settle: settle,
+      live: function (el) { return all.filter(function (it) { var a = el - it.at + (R ? R.meta.sh : 0); return !it.owner && a >= 0 && a < it.stay; }); }, // bilgisayar oyuncuları buradan seçer
       step: function (el) {
         now = el; settle();
         T.items = all.filter(function (it) {
@@ -380,14 +382,14 @@
     m.res.forEach(function (r, i) { if (r.id === R.id) mine = i; });
     var duel = catching(m.g); if (duel) race.own.settle();
     race.won = mine === 0 && (duel ? m.res[0].s : m.res[0].f) > 0; if (coop(m.g)) race.won = race.own.hp() > 0; race.G.state = 'over';
-    var fresh = K.finished(race.won);
     var cup = m.cup, table = cup ? standings(cup) : [], last = cup && cup.i >= CUP.length;
+    var fresh = R.local ? K.finished(last ? table[0].id === R.id : race.won, last ? 2 : 1) : K.finished(race.won);
     $('#net-over-title').textContent = last ? (table[0].id === R.id ? 'Turnuvanın şampiyonu sizsiniz!' : 'Şampiyon: ' + table[0].n) : coop(m.g) ? (race.won ? 'Barikat dayandı, birlikte kazandınız!' : 'Barikat yıkıldı, bir daha deneyin') : race.won ? 'Yarışı kazandınız!' : m.res[0] && (duel ? m.res[0].s : m.res[0].f) ? m.res[0].n + ' kazandı' + (mine > 0 ? ', siz ' + (mine + 1) + '. oldunuz' : '') : 'Yarış bitti';
     $('#net-over-rows').innerHTML = '<table class="nres"><tr><th>Sıra</th><th>Oyuncu</th>' + (duel ? '<th>Puan</th><th>' + { kelime: 'Kelime', balon: 'Balon', hasta: 'Hasta', zombi: 'Zombi' }[whatOf(m.g)] + '</th>' : '<th>Süre</th><th>Hız</th>') + '<th>Doğruluk</th><th>Klavye</th></tr>' + m.res.map(function (r, i) {
       if (duel) return '<tr' + (i === mine ? ' class="me"' : '') + '><td>' + (i + 1) + '.</td><td>' + esc(r.n) + '</td><td>' + r.s + '</td><td>' + r.w + '</td><td>%' + (r.i + r.e ? Math.round(r.i / (r.i + r.e) * 100) : 0) + '</td><td>' + esc(r.kb) + '</td></tr>';
       return '<tr' + (i === mine ? ' class="me"' : '') + '><td>' + (i + 1) + '.</td><td>' + esc(r.n) + '</td><td>' + (r.f ? sec(r.f) : 'bitiremedi (%' + Math.floor(r.i / race.len * 100) + ')') + '</td><td>' + (r.f ? Math.round(race.len / r.f * 60000) + ' kar/dk' : '—') + '</td><td>%' + (r.i + r.e ? Math.round(r.i / (r.i + r.e) * 100) : 0) + '</td><td>' + esc(r.kb) + '</td></tr>';
     }).join('') + '</table>' + (cup ? '<div class="cup-steps" style="margin:8px 0 4px">' + cupSteps(cup) + '</div><b>Turnuva puanı:</b> ' + table.map(function (p, i) { return (i + 1) + '. ' + esc(p.n) + ' <b>' + p.s + '</b>'; }).join(' &nbsp; ') : '') + (fresh.length ? '<div class="go-badges">Yeni rozet: <b>' + fresh.map(esc).join(', ') + '</b></div>' : '');
-    $('#net-again').textContent = !cup || last ? 'Yarış odasına dön (Enter)' : R.host ? 'Sıradaki oyun: ' + KINDS[CUP[cup.i]] + ' (Enter)' : 'Sıradaki oyun birazdan başlıyor'; $('#net-again').disabled = !!cup && !last && !R.host;
+    $('#net-again').textContent = !cup || last ? (R.local ? 'Yeni turnuva (Enter)' : 'Yarış odasına dön (Enter)') : R.host ? 'Sıradaki oyun: ' + KINDS[CUP[cup.i]] + ' (Enter)' : 'Sıradaki oyun birazdan başlıyor'; $('#net-again').disabled = !!cup && !last && !R.host;
     $('#net-over').classList.remove('hidden');
     if (last ? table[0].id === R.id : race.won) APP.celebrate(last ? 'Şampiyon oldunuz!' : coop(m.g) ? 'Birlikte kazandınız!' : 'Birinci oldunuz!'); else APP.SND.done(true);
   }
@@ -395,19 +397,95 @@
   function toRoom() {
     if (!R || !R.race || !R.race.shown) return;
     if (R.meta.cup && R.meta.cup.i < CUP.length) { if (R.host) begin(); return; } // turnuva sürüyor
+    if (R.local) { quit(); return; }
     R.race = null; K.close(); $('#net-over').classList.add('hidden');
     if (R.host) { R.meta.st = 'oda'; if (R.meta.cup) R.meta.cup = { i: 0, p: {} }; schedule(0); }
-    K.view('net-lobby'); shownKey = ''; renderRoom();
+    K.view('net-lobby'); $('#net-title').textContent = R && R.local ? 'Turnuva' : 'Ağda yarış'; shownKey = ''; renderRoom();
   }
 
   // ------------------------------------------------------------------ ekranlar
   var shownKey = '';
   function open(cup) {
     wantCup = cup === true; if (R) leave();
-    APP.audio(); home();
+    APP.audio(); if (wantCup) cupHome(); else home();
+  }
+  function quit() { var local = R && R.local; leave(); if (local) cupHome(); else home(); }
+
+  // ------------------------------------------------------------------ bilgisayara karşı turnuva
+  // Ağ yarışının aynısıdır; yardımcı yerine rivals() üç bilgisayar oyuncusunun durumunu üretir, bu yüzden ağ gerekmez.
+  var BOTS = [['Çırak', 0.72], ['Kalfa', 0.9], ['Usta', 1.06]], solo = { n: 0, len: 240 };
+  // Rakipler oyuncunun ölçülen hızına göre yazar; hız henüz ölçülmediyse seviyenin temposuna göre
+  var PAY = { kolay: 0.8, normal: 0.96, zor: 1.2 };
+  function botRate(n, k) { var g = K.gdata(), v = g.tempo.v; return Math.round((v ? v * PAY[g.prefs.zorluk] : K.rateOf(n, 'yaris')) * k); }
+  function startSolo() {
+    searchNo++; K.setLv(solo.n); enter(true, null); clearTimeout(timer);
+    R.local = true; R.meta.n = solo.n; R.meta.len = solo.len; R.meta.cup = { i: 0, p: {} };
+    R.bots = BOTS.map(function (b, i) { return { id: 'pc' + i, rate: botRate(solo.n, b[1]), p: { n: b[0], i: 0, e: 0, f: 0, rn: 0, v: VER, c: '', t: 0, s: 0, w: 0, b: [], kb: R.my.kb } }; });
+    rivals(); begin();
+  }
+  function rivals() {
+    var m = R.meta, el = m.st === 'yaris' ? hostNow() - m.at : -1; R.players = {}; R.players[R.id] = R.my;
+    R.bots.forEach(function (b) { R.players[b.id] = b.p; });
+    if (m.st !== 'yaris') return;
+    R.bots.forEach(function (b) {
+      var p = b.p; if (p.rn !== m.rn) { p.rn = m.rn; p.i = p.e = p.f = p.t = 0; p.c = ''; p.b = []; b.at = 0; b.part = 0; b.it = null; b.wait = K.rnd(500, 1300); b.k = b.rate * K.rnd(0.9, 1.1) / 60000; b.order = null; } // k: harf/ms, her turda biraz değişir
+      if (el <= 0 || p.f) return; var dt = el - b.at; b.at = el;
+      if (catching(m.g)) { botCatch(b, el, dt); return; }
+      if (b.wait > 0) { b.wait -= dt; return; }
+      b.part += dt * b.k * (1 + 0.25 * Math.sin(el / 1400 + b.rate));
+      var texts = m.g === 'duvar' ? m.text.split('\n') : [m.text], len = texts.reduce(function (a, s) { return a + s.length; }, 0);
+      if (!b.order) { b.order = K.shuffle(texts.map(function (s, i) { return i; })); if (m.g === 'duvar') p.b = texts.map(function () { return 0; }); }
+      while (b.part >= 1 && p.i < len) {
+        b.part--; p.i++; if (Math.random() < 0.035) p.e++;
+        if (p.b.length) { p.b[b.order[0]]++; if (p.b[b.order[0]] >= texts[b.order[0]].length) { b.order.shift(); b.part -= b.k * 450; } } // yeni cümleyi arama payı
+      }
+      if (p.i >= len) p.f = Math.max(1, Math.round(el));
+    });
+  }
+  // Kapışma oyunları: görünen, başkasının yazmadığı bir hedefi seçer, bulma ve yazma süresi dolunca alır
+  function botCatch(b, el, dt) {
+    var own = R.race && R.race.own; if (!own || !own.live) return;
+    var p = b.p, live = own.live(el), busy = {};
+    if (b.it && live.indexOf(b.it) < 0) { b.it = null; b.wait = K.rnd(120, 380); } // hedefini başkası kaptı
+    if (!b.it) {
+      p.t = 0; if ((b.wait -= dt) > 0) return;
+      if (!live.length) return;
+      // Boşta hedef varsa onu seçer; yoksa siz ya da başka bir rakip yazıyor olsa da aynı hedef için yarışır
+      R.bots.forEach(function (o) { if (o.it) busy[o.it.k] = 1; }); if (R.my.t) busy[R.my.t - 1] = 1;
+      var free = live.filter(function (it) { return !busy[it.k]; }); if (free.length) live = free;
+      b.it = K.pick(live.slice(0, 4)); b.left = b.it.w.length / b.k; p.t = b.it.k + 1; return;
+    }
+    if ((b.left -= dt) > 0) return;
+    p.c += ('0' + b.it.k.toString(36)).slice(-2) + ('000' + Math.round(el).toString(36)).slice(-4); p.i += b.it.w.length; if (Math.random() < 0.25) p.e++;
+    b.it = null; p.t = 0; b.wait = K.rnd(200, 520);
+  }
+  // Ağ yarışı durmaz; bu turnuvada saat dondurulur
+  function holdSolo() {
+    if (!R || !R.local || R.hold != null || !R.race || R.race.shown) return;
+    R.hold = hostNow(); clearTimeout(timer); var me = R, go = false;
+    APP.modal({ title: 'Turnuva duraklatıldı', body: '<p>Süre ve rakipler bekliyor.</p>', focus: false,
+      buttons: [{ label: 'Turnuvadan ayrıl', onClick: function () { go = true; } }, { label: '▶ Devam', cls: 'primary' }],
+      onClose: function () { if (R !== me) return; if (go) { quit(); return; } R.off = R.hold - performance.now(); R.hold = null; schedule(0); $('#game-input').focus({ preventScroll: true }); } });
+  }
+  function cupHome() {
+    K.view('net-lobby'); $('#net-title').textContent = 'Turnuva'; $('#net-user').textContent = APP.user().name; shownKey = ''; searchNo++;
+    var g = K.gdata(), ZOR = { kolay: 'Kolay', normal: 'Normal', zor: 'Zor' }, body = $('#net-body'); if (!solo.n || solo.u !== APP.user().id) { solo.n = K.reached(); solo.u = APP.user().id; }
+    var btns = function (name, o, on) { return Object.keys(o).map(function (k) { return '<button class="txtbtn' + (k === String(on) ? ' on' : '') + '" data-' + name + '="' + k + '">' + o[k] + '</button>'; }).join(''); };
+    body.className = ''; body.innerHTML = '<div class="np"><h4>Bilgisayara karşı turnuva</h4><p>Beş oyun arka arkaya oynanır. Üç rakip de sizin hızınıza göre ayarlanır, internet ya da ikinci bilgisayar gerekmez.</p><div class="cup-steps">' + cupSteps({ i: -1 }) + '</div>' +
+      '<div class="nrow">Düzey: ' + btns('clv', { acemi: 'Acemi', orta: 'Orta', ileri: 'İleri' }, APP.levelOf(solo.n)) + ' Seviye: <input type="number" id="cup-lv" min="1" max="99" value="' + solo.n + '"></div>' +
+      '<div class="nrow">Zorluk: ' + btns('cz', ZOR, g.prefs.zorluk) + '</div><div class="nrow">Tur uzunluğu: ' + btns('cl', LENS, solo.len) + '</div>' +
+      '<p>Rakipler: ' + BOTS.map(function (b) { return '<b>' + b[0] + '</b> ' + botRate(solo.n, b[1]) + ' kar/dk'; }).join(', ') + '</p>' +
+      '<button class="txtbtn big go" id="cup-go">Turnuvayı başlat</button><p style="margin-top:auto"><small>Her oyunda birinci ' + CUPPTS[0] + ', ikinci ' + CUPPTS[1] + ', üçüncü ' + CUPPTS[2] + ', dördüncü ' + CUPPTS[3] + ' puan alır.' + (g.cup.n ? ' Şimdiye kadar ' + g.cup.n + ' turnuva bitirdiniz, ' + g.cup.wins + ' kez şampiyon oldunuz.' : '') + '</small></p></div>' +
+      '<div class="np"><h4>Ağda turnuva</h4><p>Aynı ağdaki 2-4 bilgisayar aynı beş oyunu birlikte oynar.</p><button class="txtbtn big" id="cup-net">Ağ turnuvasına geç</button></div>';
+    $('#cup-go').addEventListener('click', function () { this.focus(); setSolo($('#cup-lv').value); startSolo(); }); $('#cup-net').addEventListener('click', home);
+    function setSolo(v) { solo.n = Math.min(99, Math.max(1, Math.round(+v) || 1)); }
+    $('#cup-lv').addEventListener('change', function (e) { setSolo(e.target.value); setTimeout(function () { if (!R && visible() && $('#cup-lv')) cupHome(); }, 150); });
+    $$('#net-body [data-clv]').forEach(function (b) { b.addEventListener('click', function () { solo.n = APP.LEVELS[b.getAttribute('data-clv')].from; cupHome(); }); });
+    $$('#net-body [data-cz]').forEach(function (b) { b.addEventListener('click', function () { g.prefs.zorluk = b.getAttribute('data-cz'); APP.save(); cupHome(); }); });
+    $$('#net-body [data-cl]').forEach(function (b) { b.addEventListener('click', function () { solo.len = +b.getAttribute('data-cl'); cupHome(); }); });
   }
   function home() {
-    K.view('net-lobby'); $('#net-user').textContent = APP.user().name; shownKey = '';
+    K.view('net-lobby'); $('#net-title').textContent = 'Ağda yarış'; $('#net-user').textContent = APP.user().name; shownKey = '';
     var body = $('#net-body'), g = K.gdata().net; body.className = 'wide'; body.innerHTML = '<div class="np"><p>Ağ yardımcısı aranıyor…</p></div>';
     // Program yeni açıldıysa yardımcının başlaması birkaç saniye sürebilir
     var left = tok ? 6 : 0;
@@ -495,6 +573,7 @@
     toRoom: toRoom,
     esc: function () {
       if (R && R.race && R.race.shown) { toRoom(); return; }
+      if (R && R.local) { holdSolo(); return; }
       APP.confirm('Yarış sürüyor. Ayrılmak istiyor musunuz?').then(function (ok) { if (ok) { leave(); home(); } else $('#game-input').focus({ preventScroll: true }); });
     },
     // Geri düğmesi ve Esc: ağ ekranlarındaysa burada karşılanır
@@ -508,7 +587,7 @@
   document.addEventListener('DOMContentLoaded', function () {
     $('#net-open').addEventListener('click', function () { open(false); }); $('#cup-open').addEventListener('click', function () { open(true); });
     $('#net-again').addEventListener('click', toRoom);
-    $('#net-quit').addEventListener('click', function () { leave(); home(); });
+    $('#net-quit').addEventListener('click', quit); window.addEventListener('blur', holdSolo);
   });
   window.addEventListener('pagehide', function () { if (R) leave(); });
 })();

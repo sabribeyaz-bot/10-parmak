@@ -60,7 +60,7 @@
       } else { el.className = 'btn ' + (b.cls || ''); el.textContent = b.label; }
       el.addEventListener('click', function () {
         var r = b.onClick ? b.onClick() : undefined;
-        if (r !== false) closeModal();
+        if (r !== false && modalState === o) closeModal(); // onClick yeni bir pencere açtıysa o açık kalsın
       });
       if (b.cls && b.cls.indexOf('primary') >= 0) el.setAttribute('data-primary', '1');
       foot.appendChild(el);
@@ -152,14 +152,18 @@
       // En son kullanan en üstte
       var seen = function (u) { return Math.max(u.lastLogin || 0, u.lastActive || 0, u.created || 0); };
       list.innerHTML = db.users.slice().sort(function (a, b) { return seen(b) - seen(a); }).map(function (u) {
-        var passed = Object.keys(u.progress).filter(function (k) { return u.progress[k].passed; }).length;
         return '<button class="user-btn' + (deleting ? ' deleting' : '') + '" data-id="' + esc(u.id) + '"><span>' + (u.pin ? '🔒 ' : '') + esc(u.name) +
-          '</span><small>' + (u.layout === 'f' ? 'F' : 'Q') + ' klavye • ' + passed + ' ders geçildi' + (u.lastActive ? ' • ' + APP.fmtDate(u.lastActive) : '') + '</small></button>';
+          '</span><small>' + (u.layout === 'f' ? 'F' : 'Q') + ' klavye • ' + passedIn(u, APP.fam(u.layout)) + ' / 99 ders' + (u.lastLogin || u.lastActive ? ' • ' + dayText(Math.max(u.lastLogin || 0, u.lastActive || 0)) : '') + '</small></button>';
       }).join('');
       $$('.user-btn', list).forEach(function (b) { b.addEventListener('click', function () { userClicked(b.getAttribute('data-id')); }); });
     }
     $('#user-del-hint').classList.toggle('hidden', !deleting);
     $('#users-title').textContent = deleting ? 'Silinecek kullanıcıyı seçin' : 'Başlamak için kullanıcı adınıza tıklayın';
+  }
+  function passedIn(u, f) { var n = 0; for (var i = 1; i <= 99; i++) if (u.progress[f + i] && u.progress[f + i].passed) n++; return n; }
+  function dayText(t) {
+    var y = new Date(); y.setDate(y.getDate() - 1); var k = APP.dayKey(t);
+    return k === APP.dayKey(Date.now()) ? 'bugün ' + APP.fmtDate(t).slice(11) : k === APP.dayKey(y) ? 'dün' : APP.fmtDate(t).slice(0, 10);
   }
   function findUser(id) { return APP.db().users.filter(function (u) { return u.id === id; })[0]; }
   function checkUserPin(u, v) {
@@ -177,7 +181,7 @@
   }
   function deleteUser(u) {
     var doDel = function () {
-      confirmBox('<b style="color:#c00">Dikkat!</b> <b>' + esc(u.name) + '</b> kullanıcısı ve bu kullanıcıya ait tüm tercihler ve istatistik bilgileri silinecek. Bu işlem geri alınamaz.<br><br>İsterseniz önce <b>Yedek</b> düğmesiyle yedek alın.', '⚠️', 'Kullanıcı sil', 'Sil').then(function (ok) {
+      confirmBox('<b style="color:var(--bad)">Dikkat!</b> <b>' + esc(u.name) + '</b> kullanıcısı ve bu kullanıcıya ait tüm tercihler ve istatistik bilgileri silinecek. Bu işlem geri alınamaz.<br><br>İsterseniz önce <b>Yedek</b> düğmesiyle yedek alın.', '⚠️', 'Kullanıcı sil', 'Sil').then(function (ok) {
         if (!ok) return;
         var db = APP.db();
         db.users = db.users.filter(function (x) { return x.id !== u.id; }); db.gone[u.id] = Date.now();
@@ -230,7 +234,7 @@
     shuffled(sag).slice(0, 2).forEach(function (d) { lines = lines.concat(d.l.slice(0, 4)); });
     if (!lines.length) lines = ['On parmak hızlı ısınma çalışması başlıyor.'];
     APP.loadExercise({
-      mode: 'test', title: '🔥 Günlük 5 Dk Hızlı Isınma', limitSec: 300, lines: lines,
+      mode: 'warmup', title: '🔥 Günlük 5 Dk Hızlı Isınma', limitSec: 300, lines: lines,
       refill: function () {
         var extra = [];
         shuffled(sik.concat(sag)).slice(0, 2).forEach(function (d) { extra = extra.concat(d.l); });
@@ -295,7 +299,7 @@
         ? '<p style="margin:0 0 6px"><button class="btn small primary" id="ek-add-health">+ Kendi Sağlık Şablonunu Ekle (.txt / Metin)</button></p>' : '';
       $('#ek-list', body).innerHTML = topBar + items.map(function (d) {
         var pr = u.progress['ek_' + d.id];
-        var st = pr && pr.passed ? '✓ ' + pr.bestNet + ' net' : (pr ? pr.tries + ' deneme' : 'Yeni');
+        var st = pr && pr.passed ? '✓ Tamam • en iyi ' + pr.bestNet + ' net' : (pr ? pr.tries + ' deneme' + (pr.bestNet ? ' • en iyi ' + pr.bestNet + ' net' : '') : 'Yeni');
         var delBtn = d.userAdded ? '<button class="btn small danger" data-del="' + esc(d.id) + '">Sil</button>' : '';
         return '<div class="card" style="margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px">' +
           '<div style="min-width:0"><b>' + esc(d.t) + '</b><small style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(d.l[0] || '') + '</small></div>' +
@@ -306,7 +310,7 @@
       $$('button[data-del]', body).forEach(function (b) {
         b.addEventListener('click', function () {
           var id = b.getAttribute('data-del');
-          u.customTexts = u.customTexts.filter(function (x) { return x.id !== id; });
+          u.customTexts = u.customTexts.filter(function (x) { return x.id !== id; }); delete u.progress['ek_' + id];
           APP.save(); drawCat();
         });
       });
@@ -409,7 +413,7 @@
         if (r.net < r.target) why.push('net hız ' + r.target + '’in altında');
         verdict = '<div class="verdict no">Baraj geçilemedi (' + why.join(', ') + '). Tekrar deneyin.</div>';
       }
-    } else verdict = '<div class="verdict ok">' + (r.type === 'test' ? 'Hız testi tamamlandı.' : 'Çalışma tamamlandı.') + '</div>';
+    } else verdict = '<div class="verdict ok">' + (r.type === 'test' ? 'Hız testi tamamlandı.' : r.type === 'warmup' ? 'Isınma tamamlandı.' : 'Çalışma tamamlandı.') + '</div>';
     var topKeys = Object.keys(r.errKeys || {}).sort(function (a, b) { return r.errKeys[b] - r.errKeys[a]; }).slice(0, 8);
     var keyHtml = topKeys.length ? '<p style="margin:10px 0 4px">En çok hata yapılan tuşlar:</p><div class="chips">' + topKeys.map(function (k) { return '<span class="chip">' + esc(k === ' ' ? '␣ boşluk' : k === '\n' ? '↵ Enter' : k) + ' × ' + r.errKeys[k] + '</span>'; }).join('') + '</div>' : '';
     var nLesson = (r.type === 'lesson' && r.key) ? +r.key.slice(1) : 0;
@@ -418,16 +422,16 @@
     if (isCheckpoint) {
       aiHtml = '<fieldset style="margin-top:8px;border-color:#10b981"><legend>🎯 3 Derslik Akıllı Pekiştirme (Ders ' + (nLesson - 2) + '–' + nLesson + ')</legend>' +
         '<p style="margin:3px 0">Tebrikler! 3 dersi tamamladınız. Son 3 derste öğrendiğiniz harfler' + (focusKeys.length ? (' ve zayıf tuşlarınız (<b>' + focusKeys.map(function (k) { return esc(k); }).join(' · ') + '</b>)') : '') + ' için özel pekiştirme dersi hazır.</p>' +
-        '<p style="margin:3px 0;color:#445;font-size:11px">İsterseniz önce bu pekiştirme dersini yapabilir veya doğrudan sonraki derse geçebilirsiniz.</p></fieldset>';
+        '<p style="margin:3px 0;color:var(--fg2);font-size:11px">İsterseniz önce bu pekiştirme dersini yapabilir veya doğrudan sonraki derse geçebilirsiniz.</p></fieldset>';
     } else if (focusKeys.length) {
       var wfTxt = fa.weakFingers.length ? ' (Zayıf parmak: <b>' + fa.weakFingers.slice(0, 2).map(function (x) { return esc(x.name); }).join(', ') + '</b>)' : '';
       aiHtml = '<fieldset style="margin-top:8px"><legend>🧠 Yapay Zeka Zayıf Tuş Analizi</legend>' +
         '<p style="margin:3px 0">Odaklanılması önerilen tuşlar: <b>' + focusKeys.map(function (k) { return esc(k); }).join(' · ') + '</b>' + wfTxt + '</p>' +
-        '<p style="margin:3px 0;color:#445;font-size:11px">İsterseniz sonraki derse geçebilir veya bu tuşlara özel yapay zeka destekli pekiştirme dersini başlatabilirsiniz.</p></fieldset>';
+        '<p style="margin:3px 0;color:var(--fg2);font-size:11px">İsterseniz sonraki derse geçebilir veya bu tuşlara özel yapay zeka destekli pekiştirme dersini başlatabilirsiniz.</p></fieldset>';
     }
     var row = function (lbl, val, max, txt) { return '<div class="report-row"><span>' + lbl + '</span><div class="meter"><div data-w="' + Math.min(100, num(val) / max * 100) + '"></div></div><span>' + txt + '</span></div>'; };
     var html = '<p class="report-title">' + esc(r.title) + '</p>' +
-      row('Doğruluk oranı:', r.acc, 100, '%' + r.acc) + row('Brüt hız:', r.gross, 500, r.gross + '/500') + row('Net hız:', r.net, 500, r.net + '/500') +
+      row('Doğruluk oranı:', r.acc, 100, '%' + r.acc) + row('Brüt hız:', r.gross, 500, r.gross + '/500') + row('Net hız:', r.net, 500, r.net + '/500') + '<p class="report-title">Net hızınız dakikada yaklaşık <b>' + APP.wpm(r.net) + ' kelime</b></p>' +
       '<div class="report-index"><span>Başarı indeksi:</span><div class="index-box">' + r.index + '</div><small>Süre ' + APP.fmtTime(r.sec) + '<br>' + r.errors + ' hata / ' + r.keystrokes + ' vuruş</small></div>' +
       verdict + keyHtml + aiHtml;
     var btns = [{ label: '🖨 Yazdır', onClick: function () { window.print(); return false; } }, { label: '↻ Tekrar', onClick: function () { setTimeout(function () { APP.loadExercise(Object.assign({}, lastCfg())); }, 0); } }];
@@ -471,7 +475,7 @@
       body: '<p>Süre bitene kadar ekrandaki metni yazın. Sonuçta brüt/net hız ve doğruluk gösterilir.</p>' +
         '<div class="form-row"><label>Süre</label><select id="st-dur"><option value="60">1 dakika</option><option value="180" selected>3 dakika</option><option value="300">5 dakika</option></select></div>' +
         '<div class="form-row"><label>Metin</label><select id="st-src"><option value="tr">Türkçe metinler</option><option value="en">İngilizce metinler</option><option value="mix">Karışık</option>' + (u.customTexts.length ? '<option value="mine">Kendi metinlerim</option>' : '') + '</select></div>' +
-        (best ? '<p>En iyi sonucunuz: <b>' + best.net + ' net</b> kar/dk, %' + best.acc + ' doğruluk (' + APP.fmtDate(best.t) + ')</p>' : '') +
+        (best ? '<p>En iyi sonucunuz: <b>' + best.net + ' net</b> kar/dk (' + APP.wpm(best.net) + ' kelime/dk), %' + best.acc + ' doğruluk (' + APP.fmtDate(best.t) + ')</p>' : '') +
         '<p class="hint" style="font-size:.85em">Test sırasında Esc ile duraklatabilirsiniz; duraklatılan süre hesaba katılmaz.</p>',
       buttons: [{ label: '✗ Vazgeç' }, {
         label: '▶ Teste başla', cls: 'primary', onClick: function () {
@@ -737,12 +741,11 @@
     var last10 = R.slice(-10);
     var avgNet = last10.length ? Math.round(last10.reduce(function (a, r) { return a + r.net; }, 0) / last10.length) : 0;
     var avgAcc = last10.length ? Math.round(last10.reduce(function (a, r) { return a + r.acc; }, 0) / last10.length * 10) / 10 : 0;
-    var pf = 0, pq = 0;
-    Object.keys(u.progress).forEach(function (k) { if (u.progress[k].passed) { if (k[0] === 'f') pf++; else pq++; } });
-    return { totalSec: totalSec, count: R.length, lessonCount: lessons.length, bestL: bestL, bestT: bestT, avgNet: avgNet, avgAcc: avgAcc, pf: pf, pq: pq, last: R.length ? R[R.length - 1].t : null };
+    var pf = passedIn(u, 'f'), pq = passedIn(u, 'q'), playSec = Object.keys(u.playDays || {}).reduce(function (a, k) { return a + num(u.playDays[k]); }, 0);
+    return { totalSec: totalSec + playSec, playSec: playSec, count: R.length, lessonCount: lessons.length, bestL: bestL, bestT: bestT, avgNet: avgNet, avgAcc: avgAcc, pf: pf, pq: pq, last: R.length ? R[R.length - 1].t : null };
   }
   APP.summary = summary;
-  var TYPE_NAMES = { lesson: 'Ders', test: 'Hız testi', custom: 'Serbest metin', drill: 'Zayıf tuş' };
+  var TYPE_NAMES = { lesson: 'Ders', test: 'Hız testi', warmup: 'Isınma', custom: 'Serbest metin', drill: 'Zayıf tuş' };
   function resultsCSV(users) {
     var rows = [['Kullanıcı', 'Tarih', 'Tür', 'Ders / Metin', 'Klavye', 'Süre (sn)', 'Vuruş', 'Hata', 'Brüt hız', 'Net hız', 'Doğruluk %', 'Başarı indeksi', 'Tamamlandı', 'Geçti']];
     users.forEach(function (u) {
@@ -774,17 +777,17 @@
       c.stroke();
       c.fillStyle = color; R.forEach(function (r, i) { var y = T + h - h * Math.min(1, get(r) / max); c.beginPath(); c.arc(xs(i), y, 3, 0, 7); c.fill(); });
     }
-    line(function (r) { return r.acc; }, 100, '#2e9b46');
-    line(function (r) { return r.net; }, maxNet, '#2f6fd6');
+    line(function (r) { return r.acc; }, 100, dark ? '#5fd17a' : '#2e9b46');
+    line(function (r) { return r.net; }, maxNet, dark ? '#7db0ff' : '#2f6fd6');
     c.fillStyle = fg; c.textAlign = 'center';
     var step = Math.max(1, Math.ceil(R.length / 8));
     R.forEach(function (r, i) { if (i % step === 0 || i === R.length - 1) { var d = new Date(r.t); c.fillText(d.getDate() + '.' + (d.getMonth() + 1), xs(i), T + h + 18); } });
   }
-  function statsDialog(u, readOnly) {
+  function statsDialog(u, readOnly, first) {
     u = u || APP.user();
-    var s = summary(u), tab = 'ozet', sortKey = 't', sortDir = -1;
+    var s = summary(u), tab = first || 'ozet', sortKey = 't', sortDir = -1;
     var body = document.createElement('div');
-    body.innerHTML = '<div class="tabs"><button class="tab active" data-t="ozet">Özet</button><button class="tab" data-t="grafik">Gelişim grafiği</button><button class="tab" data-t="gecmis">Geçmiş</button><button class="tab" data-t="hata">Hata ısı haritası</button></div><div id="st-c"></div>';
+    body.innerHTML = '<div class="tabs"><button class="tab active" data-t="ozet">Özet</button><button class="tab" data-t="hafta">Haftalık özet</button><button class="tab" data-t="grafik">Gelişim grafiği</button><button class="tab" data-t="gecmis">Geçmiş</button><button class="tab" data-t="hata">Hata ısı haritası</button></div><div id="st-c"></div>';
     function cards() {
       var f = APP.fam(u.layout), lv = Object.keys(APP.LEVELS).map(function (k) {
         var L = APP.LEVELS[k], p = 0; for (var i = L.from; i <= L.to; i++) if (u.progress[f + i] && u.progress[f + i].passed) p++;
@@ -792,13 +795,37 @@
         return '<div class="report-row"><span>' + L.name + '</span><div class="meter"><div style="width:' + (p / tot * 100) + '%"></div></div><span>' + p + ' / ' + tot + '</span></div>';
       }).join('');
       return '<h3 style="margin:0 0 10px;font-weight:500">' + esc(u.name) + ' • ' + (u.layout === 'f' ? 'F' : 'Q') + ' klavye</h3><div class="stat-cards">' +
-        '<div class="card"><small>Toplam çalışma</small><b>' + APP.fmtTime(s.totalSec) + '</b><small>' + s.count + ' çalışma</small></div>' +
+        '<div class="card"><small>Toplam çalışma</small><b>' + APP.fmtDur(s.totalSec) + '</b><small>' + s.count + ' çalışma' + (s.playSec >= 60 ? ', ' + APP.fmtDur(s.playSec) + ' oyun ve piyano' : '') + '</small></div>' +
         '<div class="card"><small>Geçilen dersler</small><b>' + (f === 'f' ? s.pf : s.pq) + ' / 99</b><small>F: ' + s.pf + ' • Q: ' + s.pq + '</small></div>' +
-        '<div class="card"><small>En iyi ders hızı</small><b>' + s.bestL + '</b><small>net kar/dk</small></div>' +
-        '<div class="card"><small>En iyi hız testi</small><b>' + s.bestT + '</b><small>net kar/dk</small></div>' +
-        '<div class="card"><small>Son 10 ortalaması</small><b>' + s.avgNet + '</b><small>net • %' + s.avgAcc + ' doğruluk</small></div>' +
+        '<div class="card"><small>En iyi ders hızı</small><b>' + s.bestL + '</b><small>net kar/dk • ' + APP.wpm(s.bestL) + ' kelime/dk</small></div>' +
+        '<div class="card"><small>En iyi hız testi</small><b>' + s.bestT + '</b><small>net kar/dk • ' + APP.wpm(s.bestT) + ' kelime/dk</small></div>' +
+        '<div class="card"><small>Son 10 ortalaması</small><b>' + s.avgNet + '</b><small>net • ' + APP.wpm(s.avgNet) + ' kelime/dk • %' + s.avgAcc + ' doğruluk</small></div>' +
         '<div class="card"><small>Son çalışma</small><b style="font-size:1em">' + (s.last ? APP.fmtDate(s.last) : '—') + '</b></div></div>' +
         '<h4 style="margin:6px 0">Düzeylere göre ilerleme (' + (f === 'f' ? 'F' : 'Q') + ')</h4>' + lv;
+    }
+    // Son 7 gün, önceki 7 günle karşılaştırmalı
+    function week() {
+      var days = [], names = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'], goal = u.prefs.goalMin || 0;
+      for (var i = 13; i >= 0; i--) { var d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - i); var k = APP.dayKey(d); days.push({ k: k, name: names[d.getDay()], date: d.getDate() + '.' + (d.getMonth() + 1), min: APP.daySec(u, k) / 60 }); }
+      function part(a) {
+        var on = {}; a.forEach(function (d) { on[d.k] = 1; });
+        var R = u.results.filter(function (r) { return on[APP.dayKey(r.t)]; }), hit = R.reduce(function (s, r) { return s + r.keystrokes; }, 0), err = {}, best = 0, seen = {};
+        R.forEach(function (r) { best = Math.max(best, r.net); if (r.passed) seen[r.key] = 1; Object.keys(r.errKeys || {}).forEach(function (c) { if (c !== ' ' && c !== '\n') err[c] = (err[c] || 0) + r.errKeys[c]; }); });
+        return { min: a.reduce(function (s, d) { return s + d.min; }, 0), days: a.filter(function (d) { return d.min > 0; }).length, goal: a.filter(function (d) { return goal && d.min >= goal; }).length, lessons: Object.keys(seen).length, best: best,
+          net: R.length ? Math.round(R.reduce(function (s, r) { return s + r.net; }, 0) / R.length) : 0, acc: hit ? Math.round((1 - R.reduce(function (s, r) { return s + r.errors; }, 0) / hit) * 1000) / 10 : 0, err: Object.keys(err).sort(function (x, y) { return err[y] - err[x]; }).slice(0, 6).map(function (c) { return [c, err[c]]; }) };
+      }
+      var now7 = days.slice(7), a = part(now7), b = part(days.slice(0, 7)), max = Math.max(goal * 1.2, 10, Math.max.apply(null, now7.map(function (d) { return d.min; }))) * 1.15;
+      function diff(x, y, unit) { return !y ? '<small>önceki hafta kayıt yok</small>' : '<small>önceki hafta ' + y + unit + (x === y ? '' : x > y ? ', ▲ ' + Math.round((x - y) * 10) / 10 : ', ▼ ' + Math.round((y - x) * 10) / 10) + '</small>'; }
+      return '<b>Günlük çalışma süresi (dakika)</b>' + (goal ? ' <small>- - - günlük hedef ' + goal + ' dk</small>' : '') + '<div class="week">' + (goal ? '<div class="wgoal" style="bottom:' + goal / max * 100 + '%"></div>' : '') + now7.map(function (d) { var m = Math.round(d.min); return '<div class="wd" title="' + d.date + ': ' + APP.fmtDur(d.min * 60) + '">' + (d.min > 0 ? (m || '&lt;1') : '') + '<i style="height:' + d.min / max * 100 + '%"></i></div>'; }).join('') + '</div>' +
+        '<div class="week-days">' + now7.map(function (d, i) { return '<span' + (i === 6 ? ' class="now"' : '') + '>' + (i === 6 ? 'Bugün' : d.name) + '<br>' + d.date + '</span>'; }).join('') + '</div><div class="stat-cards">' +
+        '<div class="card"><small>Bu hafta çalışılan süre</small><b>' + APP.fmtDur(a.min * 60) + '</b>' + diff(Math.round(a.min), Math.round(b.min), ' dk') + '</div>' +
+        '<div class="card"><small>Çalışılan gün</small><b>' + a.days + ' / 7</b><small>' + (goal ? 'hedefe ulaşılan gün ' + a.goal : 'günlük hedef kapalı') + '</small></div>' +
+        '<div class="card"><small>Geçilen ders</small><b>' + a.lessons + '</b>' + diff(a.lessons, b.lessons, '') + '</div>' +
+        '<div class="card"><small>Ortalama net hız</small><b>' + a.net + '</b>' + diff(a.net, b.net, ' kar/dk') + '</div>' +
+        '<div class="card"><small>En yüksek net hız</small><b>' + a.best + '</b>' + diff(a.best, b.best, ' kar/dk') + '</div>' +
+        '<div class="card"><small>Doğruluk</small><b>%' + String(a.acc).replace('.', ',') + '</b>' + diff(a.acc, b.acc, '') + '</div></div>' +
+        (a.err.length ? '<b>Bu hafta en çok hata yapılan tuşlar</b><div class="chips" style="margin-top:4px">' + a.err.map(function (e) { return '<span class="chip">' + esc(e[0]) + ' × ' + e[1] + '</span>'; }).join('') + '</div>' : '') +
+        '<p class="hint" style="margin:8px 0 0">Süreye dersler, testler, oyunlar ve piyano girer. Oyun ve piyano süresi 2.5 sürümünden itibaren tutulur. Hız ve doğruluk ders ve testlerden hesaplanır.</p>';
     }
     function history() {
       var R = u.results.slice().sort(function (a, b) { var A = a[sortKey], B = b[sortKey]; return (A > B ? 1 : A < B ? -1 : 0) * sortDir; });
@@ -818,7 +845,7 @@
         if (activeF.length) {
           fHtml = '<h4>Parmak Performans Analizi</h4><div class="chips">' + activeF.map(function (x) {
             var er = Math.round(x.errRate * 100);
-            var cls = (er >= 8 || x.avgMs >= 320) ? ' style="border-color:#c22;background:rgba(255,220,220,.8)"' : '';
+            var cls = (er >= 8 || x.avgMs >= 320) ? ' style="border-color:var(--bad);color:var(--bad)"' : '';
             return '<span class="chip"' + cls + '>' + esc(x.name) + ': %' + er + ' hata' + (x.avgMs ? ' · ' + x.avgMs + ' ms' : '') + '</span>';
           }).join('') + '</div>';
         }
@@ -834,8 +861,9 @@
       var c = $('#st-c', body);
       $$('.tab', body).forEach(function (t) { t.classList.toggle('active', t.getAttribute('data-t') === tab); });
       if (tab === 'ozet') c.innerHTML = cards();
+      else if (tab === 'hafta') c.innerHTML = week();
       else if (tab === 'grafik') {
-        c.innerHTML = '<div class="legend"><span><i style="background:#2f6fd6"></i>Net hız (sol eksen)</span><span><i style="background:#2e9b46"></i>Doğruluk % (sağ eksen)</span><span>Son 40 çalışma</span></div><canvas class="chart" id="st-chart"></canvas>';
+        c.innerHTML = '<div class="legend"><span><i style="background:light-dark(#2f6fd6,#7db0ff)"></i>Net hız (sol eksen)</span><span><i style="background:light-dark(#2e9b46,#5fd17a)"></i>Doğruluk % (sağ eksen)</span><span>Son 40 çalışma</span></div><canvas class="chart" id="st-chart"></canvas>';
         drawChart($('#st-chart', body), u.results.slice(-40));
       } else if (tab === 'gecmis') {
         c.innerHTML = history();
@@ -854,8 +882,8 @@
       { label: '🖨 Yazdır / PDF', onClick: function () { window.print(); return false; } }
     ];
     if (!readOnly) btns.unshift({ label: 'Sıfırla', cls: 'danger', onClick: function () {
-      confirmBox('<b>' + esc(u.name) + '</b> için tüm sonuçlar, ders ilerlemesi ve tuş istatistikleri silinsin mi? Bu işlem geri alınamaz.', '⚠️', 'İstatistikleri sıfırla', 'Sıfırla').then(function (ok) {
-        if (ok) { u.results = []; u.progress = {}; u.keyStats = {}; u.confusion = {}; APP.save(); APP.renderAll(); APP.toast('İstatistikler sıfırlandı.'); }
+      confirmBox('<b>' + esc(u.name) + '</b> için tüm sonuçlar, ders ilerlemesi ve tuş istatistikleri silinsin mi? Bu işlem geri alınamaz.<label class="check" style="margin-top:10px"><input type="checkbox" id="rs-games"> Oyun skorları, seviyeler, rozetler ve piyano kayıtları da silinsin</label>', '⚠️', 'İstatistikleri sıfırla', 'Sıfırla').then(function (ok) {
+        if (ok) { u.results = []; u.progress = {}; u.keyStats = {}; u.confusion = {}; u.playDays = {}; u.goalDay = null; if ($('#rs-games').checked) u.games = {}; APP.save(); APP.renderAll(); APP.toast('İstatistikler sıfırlandı.'); }
       });
     } });
     btns.push({ label: '✓ Kapat', cls: 'primary' });
@@ -865,40 +893,48 @@
     });
   }
 
+  // ------------------------------------------------------------------ tema galerisi: tıklanan tema hemen uygulanır, pencere arkadaki ekranı kapatmaz
+  function themesDialog() {
+    var u = APP.user(), p = u.prefs, old = [p.theme, p.kbColor], root = $('#modal-root');
+    function pick(id, kb) { p.theme = id; p.kbColor = kb; APP.applyPrefs(u); APP.save(); $$('.th', root).forEach(function (b) { var on = b.getAttribute('data-id') === APP.tema(id).id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
+    modal({
+      title: 'Tema seç', cls: 'themes', focus: false,
+      body: '<div class="th-grid">' + APP.TEMALAR.map(function (t) { return '<button type="button" class="th" data-id="' + t.id + '" title="' + esc(t.not) + '">' + APP.themeCard(t.id) + '</button>'; }).join('') + '</div>',
+      buttons: [{ label: 'Önceki temaya dön', onClick: function () { pick(old[0], old[1]); return false; } }, { label: 'Tamam', cls: 'primary' }],
+      onOpen: function () { $$('.th', root).forEach(function (b) { b.addEventListener('click', function () { pick(b.getAttribute('data-id'), 'tema'); }); }); pick(p.theme, p.kbColor); },
+      onClose: function () { root.classList.remove('see'); }
+    });
+    root.classList.add('see');
+  }
+
   // ------------------------------------------------------------------ tercihler
   var SYMBOLS = ['♦', '●', '▪', '☺', '☻', '▼', '♥', '×', '▒', '█'];
   function prefsDialog() {
     var u = APP.user(), p = u.prefs, db = APP.db(), st = db.settings;
     var sel = function (id, opts, v) { return '<select id="' + id + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'; };
     var chk = function (id, l, v) { return '<label class="check"><input type="checkbox" id="' + id + '"' + (v ? ' checked' : '') + '> ' + l + '</label>'; };
-    var kbOpts = [['obsidian', 'Obsidyen (MX Keys S)'], ['silver', 'Gümüş'], ['navy', 'Gece Mavisi'], ['emerald', 'Zümrüt'], ['cream', 'Klasik Krem']];
+    var kbOpts = [['tema', 'Temanın rengi'], ['obsidian', 'Obsidyen (MX Keys S)'], ['silver', 'Gümüş'], ['navy', 'Gece Mavisi'], ['emerald', 'Zümrüt'], ['cream', 'Klasik Krem']];
     if (p.kbColor && /^#/.test(p.kbColor)) kbOpts.push([p.kbColor, 'Özel (' + p.kbColor + ')']);
     var body = '<div class="form-grid"><fieldset><legend>Görünüm</legend>' +
-      '<div class="form-row"><label>Tema</label>' + sel('pf-theme', [['light', 'Açık (klasik mavi-gri)'], ['dark', 'Koyu']], p.theme) + '</div>' +
-      '<div class="form-row"><label>Klavye rengi</label>' + sel('pf-kbc', kbOpts, p.kbColor || 'obsidian') + '</div>' +
+      '<div class="form-row"><label>Tema</label>' + sel('pf-theme', APP.TEMALAR.map(function (t) { return [t.id, t.ad + (t.koyu ? ' (koyu)' : ' (açık)')]; }), APP.tema(p.theme).id) + '<small style="display:block;margin-top:2px">Resimli seçim için araç çubuğundaki Tema düğmesine basın.</small></div>' +
+      '<div class="form-row"><label>Klavye rengi</label>' + sel('pf-kbc', kbOpts, p.kbColor || 'tema') + '</div>' +
       '<div class="form-row"><label>Yazı tipi</label>' + sel('pf-ff', [
         ['consolas', 'Consolas (Modern & Net)'],
         ['cascadia', 'Cascadia Mono (Yazılımcı)'],
         ['courier', 'Courier New (Klasik Daktilo)'],
         ['lucida', 'Lucida Console'],
-        ['segoe', 'Segoe UI (Modern Düz)'],
-        ['calibri', 'Calibri (Yumuşak & Akıcı)'],
-        ['cambria', 'Cambria (Zarif Kitap)'],
-        ['candara', 'Candara (Modern İnce)'],
-        ['corbel', 'Corbel (Temiz & Ferah)'],
-        ['georgia', 'Georgia (Sanatsal Serif)'],
-        ['palatino', 'Palatino Linotype (Klasik)'],
-        ['tahoma', 'Tahoma (Keskin Ekran)'],
-        ['trebuchet', 'Trebuchet MS (Dinamik)'],
-        ['verdana', 'Verdana (Geniş & Kolay Okunan)']
-      ], p.fontFamily || 'consolas') + '</div>' +
+        ['segoe', 'Segoe UI (harf genişliği değişken)'],
+        ['verdana', 'Verdana (harf genişliği değişken)']
+      ], ['consolas', 'cascadia', 'courier', 'lucida', 'segoe', 'verdana'].indexOf(p.fontFamily) < 0 ? 'consolas' : p.fontFamily) + '</div>' +
       '<div class="form-row"><label>Yazı boyutu</label>' + sel('pf-fs', [['small', 'Küçük'], ['normal', 'Normal'], ['large', 'Büyük'], ['xlarge', 'Çok büyük']], p.fontSize) + '</div>' +
-      chk('pf-hands', 'Elleri göster', p.hands) + chk('pf-kb', 'Klavyeyi göster', p.keyboard) + '</fieldset>' +
+      '<div class="form-row"><label>Yazım düzeni</label>' + sel('pf-one', [['', 'İki satır (örnek ve giriş)'], ['1', 'Tek satır (metnin üzerinde)']], p.oneLine ? '1' : '') + '</div>' +
+      chk('pf-fc', 'Parmak renklerini göster', p.fingerColors !== false) + chk('pf-next', 'Sıradaki satırı göster', p.nextLine !== false) + chk('pf-hands', 'Elleri göster', p.hands) + chk('pf-kb', 'Klavyeyi göster', p.keyboard) + '</fieldset>' +
       '<fieldset><legend>Ses</legend>' + chk('pf-ks', 'Tuş sesi', p.keySound) + chk('pf-es', 'Hata sesi', p.errSound) + chk('pf-ds', 'Ders sonu sesi', p.doneSound) + chk('pf-ap', 'Başarıda alkış ve “Tebrikler!”', p.applause !== false) +
       '<div class="form-row"><label>Tuş sesi profili</label>' + sel('pf-sp', [['daktilo', 'Daktilo (klasik)'], ['mekanik', 'Mekanik klavye'], ['yumusak', 'Yumuşak']], p.soundProfile || 'daktilo') + '</div>' +
       '<div class="form-row"><label>Ses seviyesi: <span id="pf-volv">' + (p.volume == null ? 100 : p.volume) + '</span></label><input type="range" id="pf-vol" min="0" max="200" value="' + (p.volume == null ? 100 : p.volume) + '" style="width:100%"></div>' +
       '<p><button class="btn small" id="pf-test">🔊 Sesi dene</button></p></fieldset></div>' +
       '<fieldset><legend>Çalışma</legend>' + chk('pf-cd', 'Başlamadan önce 3-2-1 geri sayım', p.countdown) +
+      '<div class="form-row"><label>Günlük çalışma hedefi</label>' + sel('pf-goal', [[0, 'Hedef yok'], [5, '5 dakika'], [10, '10 dakika'], [15, '15 dakika'], [20, '20 dakika'], [30, '30 dakika'], [45, '45 dakika'], [60, '1 saat']], p.goalMin) + '</div>' +
       '<p style="margin:6px 0">Hataları göstermek için şu sembolü kullan:</p><div class="sym-list">' + SYMBOLS.map(function (s) { return '<label>' + s + '<input type="radio" name="pf-sym" value="' + s + '"' + (s === p.symbol ? ' checked' : '') + '></label>'; }).join('') + '</div></fieldset>' +
       '<fieldset><legend>Şifrem</legend><p style="margin:4px 0">' + (u.pin ? 'Hesabınız şifreli 🔒' : 'Hesabınızda şifre yok.') + '</p><button class="btn small" id="pf-pin">' + (u.pin ? 'Şifreyi değiştir / kaldır' : 'Şifre koy') + '</button> <button class="btn small" id="pf-export">⬇ Verilerimi dışa aktar (öğretmene gönder)</button></fieldset>' +
       '<fieldset><legend>Program ayarları (tüm kullanıcılar)' + (st.teacherPin ? ' 🔒 öğretmen şifresi gerekir' : '') + '</legend>' +
@@ -906,8 +942,9 @@
       '<div class="form-grid"><div class="form-row"><label>Geçme barajı: doğruluk %</label><input type="number" id="pf-acc" min="50" max="100" value="' + st.passAcc + '"></div>' +
       '<div class="form-row"><label>Net hız barajı (Acemi / Orta / İleri)</label><div style="display:flex;gap:6px"><input type="number" id="pf-n1" min="10" max="500" value="' + st.passNet.acemi + '" style="width:33%"><input type="number" id="pf-n2" min="10" max="500" value="' + st.passNet.orta + '" style="width:33%"><input type="number" id="pf-n3" min="10" max="500" value="' + st.passNet.ileri + '" style="width:33%"></div></div></div></fieldset>';
     function applyAll() {
-      p.theme = $('#pf-theme').value; p.kbColor = $('#pf-kbc').value; p.fontFamily = $('#pf-ff').value; p.fontSize = $('#pf-fs').value; p.hands = $('#pf-hands').checked; p.keyboard = $('#pf-kb').checked;
-      p.keySound = $('#pf-ks').checked; p.errSound = $('#pf-es').checked; p.doneSound = $('#pf-ds').checked; p.applause = $('#pf-ap').checked; p.soundProfile = $('#pf-sp').value; p.volume = +$('#pf-vol').value; p.countdown = $('#pf-cd').checked;
+      var kc = $('#pf-kbc').value, th = $('#pf-theme').value; if (th !== APP.tema(p.theme).id && kc === (p.kbColor || 'tema')) kc = 'tema'; // yeni tema kendi klavyesiyle gelir
+      p.theme = th; p.kbColor = kc; p.fontFamily = $('#pf-ff').value; p.fontSize = $('#pf-fs').value; p.hands = $('#pf-hands').checked; p.keyboard = $('#pf-kb').checked;
+      p.keySound = $('#pf-ks').checked; p.errSound = $('#pf-es').checked; p.doneSound = $('#pf-ds').checked; p.applause = $('#pf-ap').checked; p.soundProfile = $('#pf-sp').value; p.volume = +$('#pf-vol').value; p.countdown = $('#pf-cd').checked; p.nextLine = $('#pf-next').checked; p.oneLine = !!$('#pf-one').value; p.fingerColors = $('#pf-fc').checked; $('#opt-one').checked = p.oneLine; p.goalMin = +$('#pf-goal').value;
       var sym = $('input[name=pf-sym]:checked'); if (sym) p.symbol = sym.value;
       var newSt = { fullscreenStart: $('#pf-fsstart').checked, lessonLock: $('#pf-lock').checked, passAcc: clamp(+$('#pf-acc').value, 50, 100, 90),
         passNet: { acemi: clamp(+$('#pf-n1').value, 10, 500, 60), orta: clamp(+$('#pf-n2').value, 10, 500, 100), ileri: clamp(+$('#pf-n3').value, 10, 500, 120) } };
@@ -959,10 +996,10 @@
   function helpDialog() {
     var html = '<div class="scroll" style="max-height:65vh">' +
       '<h4>Başlarken</h4><p>Kullanıcı adınıza tıklayın, klavye türünüzü (F, Q1, Q2, Q3) klavyenin altından seçin. <b>▶ Başlat</b> düğmesine ya da <b>Enter</b> tuşuna basın. Örnek satırdaki metni yazın; satır bitince <b>Enter</b> ile sonraki satıra geçin.</p>' +
-      '<h4>Parmak yerleşimi</h4><p>Basmanız gereken tuş klavyede <b style="color:#2e9b46">yeşil</b> yanar, hangi parmağı kullanacağınız ellerde gösterilir. Büyük harf ve sembollerde Shift ya da Alt Gr tuşu da yanar. Siyah dikey çizgiler sol ve sağ elin sınırıdır. Q klavyede işaret parmakları F ve J, F klavyede A ve K tuşlarındaki çıkıntılara konur.</p>' +
+      '<h4>Parmak yerleşimi</h4><p>Basmanız gereken tuş klavyede <b style="color:var(--ok)">renkli</b> yanar, hangi parmağı kullanacağınız ellerde gösterilir. Tuşların rengi parmağı anlatır: serçe mor, yüzük mavi, orta sarı, işaret turuncu; ellerde de aynı renkler vardır. Büyük harf ve sembollerde Shift ya da Alt Gr tuşu da yanar. Yeşil dikey çizgiler sol ve sağ elin sınırıdır. Q klavyede işaret parmakları F ve J, F klavyede A ve K tuşlarındaki çıkıntılara konur.</p>' +
       '<h4>Renkler</h4><p>Örnek satırda doğru yazılan harfler yeşil, yanlışlar kırmızı zeminli görünür; sıradaki harf mavi çerçevelidir. ↵ işareti Enter’a basmanız gerektiğini gösterir.</p>' +
       '<h4>Seçenekler</h4><ul><li><b>Yazdığımı maskele:</b> yazdıklarınız * olarak görünür, ekrana bakmadan yazmayı öğretir.</li><li><b>Geri almayı yasakla:</b> Backspace çalışmaz.</li><li><b>Hataları engelle:</b> yanlış tuş yazılmaz, doğrusunu basana kadar beklenir.</li><li><b>Hataları göster:</b> yanlış harflerin yerinde Tercihler’de seçtiğiniz sembol görünür.</li></ul>' +
-      '<h4>Hız ve puanlar</h4><ul><li><b>Brüt hız:</b> dakikada yazılan karakter (Enter dahil).</li><li><b>Net hız:</b> dakikada doğru yazılan karakter.</li><li><b>Doğruluk:</b> hatasız vuruşların tüm vuruşlara oranı.</li><li><b>Başarı indeksi (0–100):</b> doğruluk × (net hız ÷ hedef hız); hedefe ulaşınca doğruluk oranına eşit olur.</li><li>Gösterge, ilk 3 saniyeden sonra ortalama net hızı gösterir; 10 saniyeden sonra altında son 10 saniyenin anlık hızı yazar.</li></ul>' +
+      '<h4>Hız ve puanlar</h4><ul><li><b>Brüt hız:</b> dakikada yazılan karakter (Enter dahil).</li><li><b>Net hız:</b> dakikada doğru yazılan karakter.</li><li><b>Kelime/dk:</b> net hızın beşte biri (beş vuruş bir kelime sayılır).</li><li><b>Doğruluk:</b> hatasız vuruşların tüm vuruşlara oranı.</li><li><b>Başarı indeksi (0–100):</b> doğruluk × (net hız ÷ hedef hız); hedefe ulaşınca doğruluk oranına eşit olur.</li><li>Gösterge, ilk 3 saniyeden sonra ortalama net hızı gösterir; 10 saniyeden sonra altında son 10 saniyenin anlık hızı yazar.</li></ul>' +
       '<h4>Ders geçme</h4><p>Bir dersi geçmek için dersi sonuna kadar yazıp doğruluk ve net hız barajını aşmalısınız (varsayılan %90 doğruluk; Acemi 60, Orta 100, İleri 120 net kar/dk). Ders kilidi açıksa bir ders geçilmeden sonrakine geçilemez. Baraj ve kilit Tercihler’den değiştirilebilir.</p>' +
       '<h4>Kısayollar</h4><ul><li><b>Enter:</b> başlat / sonraki satır</li><li><b>Esc:</b> duraklat / devam et (pencereden çıkınca otomatik duraklar)</li><li><b>Yapıştırma</b> yazma alanında kapalıdır.</li></ul>' +
       '<h4>Diğer bölümler</h4><ul><li><b>Piyano, çalışma modu:</b> şarkıyı %50’ye kadar yavaşlatın, bir bölümü seçip tekrar tekrar çalın. En çok zorlandığınız bölüm işaretlenir.</li><li><b>Ağda piyano:</b> aynı ağdaki arkadaşınızla düello yapın ya da biriniz ezgiyi, diğeriniz eşliği çalın.</li><li><b>Hız testi:</b> 1, 3 veya 5 dakikalık süreli test.</li><li><b>Serbest metin:</b> kendi metninizi yazarak çalışın; zayıf tuşlarınıza özel alıştırma oluşturun.</li><li><b>İstatistikler:</b> özet, gelişim grafiği, geçmiş tablosu, hata ısı haritası; Excel (CSV) ve yazdırma.</li><li><b>Oyunlar:</b> on üç oyun ve Karışık oyun. Seviyeler derslerle aynıdır: 1–58 acemi, 59–80 orta, 81–99 ileri; seçtiğiniz seviyenin kelimeleri, büyük harfleri, noktalama işaretleri ve rakamları gelir. Tempo ölçülen yazma hızınıza göre ayarlanır, Kolay, Normal ya da Zor seçebilirsiniz. Zombi ve uzay savunmasında kelimeleri yazıp gelenleri durdurur, Acil servis’te hastanın tanı ya da tedavi terimini yazar, Film repliği’nde eksik harfleri bulur, Dedektif’te ipuçlarından suçluyu seçersiniz. Akvaryumunuz yazdıkça büyür ve saklanır. Duvar yık oyununda kelimeleri yazarak duvarınızı bilgisayardan önce yıkarsınız. Her oyunda 99 seviye vardır: acemi 1-58, orta 59-80, ileri 81-99. Her seviye aynı numaralı dersin harf ve kelimelerini kullanır, seviye yükseldikçe oyun hızlanır. İstediğiniz seviyeyi seçebilirsiniz. Esc duraklatır, Backspace seçili kelimeyi bırakır.</li><li><b>Piyano:</b> seçtiğiniz şarkı her zaman kendi ritminde çalar. Hedef hızda yazdığınız sürece müzik kesilmez, yavaşlarsanız sizi bekler. Metin bulunduğunuz dersten gelir. “Nota tuşları” seçeneğinde klavye gerçek piyano gibi çalışır; “Serbest çal” ile dilediğinizi çalarsınız. “Kendi şarkını ekle” ile bilgisayarınızdaki bir MIDI dosyasını (.mid) listeye katarsınız; şarkı yalnızca bu bilgisayarda kalır ve yedeklere girmez.</li><li><b>Tıp terimleri:</b> Oyunlar sayfasının altındaki “Kelimeler” seçeneğiyle bütün oyunlar tıp terimleriyle oynanır.</li><li><b>Günlük görev:</b> her gün zayıf tuşlarınıza göre beş dakikalık karışık tur. Üst üste oynadığınız günler serinizi uzatır.</li><li><b>Turnuva:</b> ağdaki 2-4 kişi beş oyunu arka arkaya oynar. Her oyunda birinci 10, ikinci 6, üçüncü 4, dördüncü 2 puan alır; toplamı en yüksek olan şampiyondur.</li><li><b>Ağda oyna:</b> aynı ağdaki 2-4 bilgisayar araba yarışı, duvar yık, düşen kelimeler, balon patlat ya da acil servis oynar; zombi savunmasında ise barikatı birlikte korur. Düşen kelimelerde ve balonlarda herkes aynı şeyleri görür, önce yazan puanı alır. Bir kişi “Yarış kur” der, diğerleri listeden katılır. İlk seferde Windows’un izin sorusuna Evet deyin.</li><li><b>Öğretmen:</b> kullanıcı ekranındaki 🎓 düğmesi; tüm öğrencilerin özetini gösterir, öğrenci dosyalarını içe aktarır.</li><li><b>Yedek:</b> tüm verileri dosyaya kaydedin ya da geri yükleyin. Veriler yalnızca bu bilgisayardaki tarayıcıda saklanır; düzenli yedek almanızı öneririz.</li></ul>' +
@@ -991,6 +1028,10 @@
       var a = target.keyStats[k], b = src.keyStats[k];
       if (!a || (b.hit > a.hit)) target.keyStats[k] = b;
     });
+    // Serbest metinler ve sağlık şablonları; aynı metin iki kez eklenmez
+    var texts = {}; target.customTexts.forEach(function (t) { texts[t.id] = texts[t.title + '|' + t.lines.join('\n')] = 1; });
+    (src.customTexts || []).forEach(function (t) { if (!texts[t.id] && !texts[t.title + '|' + t.lines.join('\n')]) target.customTexts.push(t); });
+    ['confusion', 'playDays'].forEach(function (f) { Object.keys(src[f] || {}).forEach(function (k) { target[f][k] = Math.max(num(target[f][k]), num(src[f][k])); }); });
     if (APP.mergeGames) APP.mergeGames(target, src);
     target.lastActive = Math.max(target.lastActive || 0, src.lastActive || 0) || null;
   }
@@ -1072,7 +1113,7 @@
       body.innerHTML = '<p>' + db.users.length + ' öğrenci. Ayrıntılı istatistik için satıra tıklayın.</p><div class="scroll"><table class="tbl"><tr>' +
         th('name', 'Ad') + th('layout', 'Klavye') + th('passed', 'Geçilen') + th('last', 'Son ders') + th('bestL', 'En iyi net') + th('bestT', 'En iyi test') + th('avgNet', 'Son 10 net') + th('avgAcc', 'Son 10 doğruluk') + th('totalSec', 'Toplam süre') + th('lastT', 'Son çalışma') + '</tr>' +
         (R.length ? R.map(function (r) {
-          return '<tr class="clickable" data-id="' + esc(r.u.id) + '"><td>' + (r.u.pin ? '🔒 ' : '') + esc(r.name) + '</td><td>' + r.layout + '</td><td>' + r.passed + ' / 99</td><td>' + r.last + '</td><td>' + r.bestL + '</td><td>' + r.bestT + '</td><td>' + r.avgNet + '</td><td>%' + r.avgAcc + '</td><td>' + APP.fmtTime(r.totalSec) + '</td><td>' + (r.lastT ? APP.fmtDate(r.lastT) : '—') + '</td></tr>';
+          return '<tr class="clickable" data-id="' + esc(r.u.id) + '"><td>' + (r.u.pin ? '🔒 ' : '') + esc(r.name) + '</td><td>' + r.layout + '</td><td>' + r.passed + ' / 99</td><td>' + r.last + '</td><td>' + r.bestL + '</td><td>' + r.bestT + '</td><td>' + r.avgNet + '</td><td>%' + r.avgAcc + '</td><td>' + APP.fmtDur(r.totalSec) + '</td><td>' + (r.lastT ? APP.fmtDate(r.lastT) : '—') + '</td></tr>';
         }).join('') : '<tr><td colspan="10">Henüz öğrenci yok.</td></tr>') + '</table></div>' +
         '<p class="hint no-print" style="font-size:.85em">Öğrenciler başka bilgisayarda çalışıyorsa: Tercihler → “Verilerimi dışa aktar” ile aldıkları dosyayı “Öğrenci dosyası içe aktar” düğmesiyle buraya ekleyin. Aynı isimli öğrencinin sonuçları birleştirilir.</p>';
       $$('th[data-k]', body).forEach(function (t) { t.addEventListener('click', function () { var k = t.getAttribute('data-k'); if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = typeof rows()[0] !== 'undefined' && typeof rows()[0][k] === 'string' ? 1 : -1; } draw(); }); });
@@ -1093,7 +1134,7 @@
     function classCSV() {
       var R = rows();
       var lines = [['Ad', 'Klavye', 'Geçilen ders', 'Son ders', 'En iyi ders hızı', 'En iyi test', 'Son 10 net', 'Son 10 doğruluk %', 'Toplam süre', 'Son çalışma']].concat(R.map(function (r) {
-        return [r.name, r.layout, r.passed, r.last, r.bestL, r.bestT, r.avgNet, String(r.avgAcc).replace('.', ','), APP.fmtTime(r.totalSec), r.lastT ? APP.fmtDate(r.lastT) : ''];
+        return [r.name, r.layout, r.passed, r.last, r.bestL, r.bestT, r.avgNet, String(r.avgAcc).replace('.', ','), APP.fmtDur(r.totalSec), r.lastT ? APP.fmtDate(r.lastT) : ''];
       }));
       download('10parmak_sinif_' + dateTag() + '.csv', '\uFEFF' + lines.map(function (l) { return l.map(function (c) { c = String(c); return /[;"\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(';'); }).join('\r\n'), 'text/csv;charset=utf-8');
     }
@@ -1161,6 +1202,7 @@
       open: openLessonDialog, speedtest: speedTestDialog, custom: customDialog, stats: function () { statsDialog(); }, games: function () { APP.openGames(); }, piano: function () { APP.openPiano(); }, prefs: prefsDialog,
       'prev-lesson': function () { stepLesson(-1); },
       'next-lesson': function () { stepLesson(1); },
+      themes: themesDialog,
       logoff: function () {
         var s = APP.session(); if (s && (s.state === 'running' || s.state === 'paused')) APP.stopRun(false);
         APP.db().activeUserId = null; APP.save(); APP.applyPrefs(null); deleting = false; renderUsers(); APP.show('screen-users');
@@ -1168,6 +1210,8 @@
       exit: exitApp
     };
     $$('[data-act]').forEach(function (b) { b.addEventListener('click', function () { var f = acts[b.getAttribute('data-act')]; if (f) f(); }); });
+    $('#day-info').addEventListener('click', function () { statsDialog(null, false, 'hafta'); });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) APP.playSave(); });
     var setKbCol = function (val) {
       var u = APP.user(); if (u) { u.prefs.kbColor = val; APP.save(); }
       if (APP.applyKeyboardColor) APP.applyKeyboardColor(val);
@@ -1187,7 +1231,7 @@
         modal({
           title: 'Tasarım & Geliştirme — Dr. Jivago',
           body: '<p style="margin:6px 0">İletişim ve geri bildirim için e-posta adresi:</p>' +
-            '<p style="margin:8px 0;padding:8px 10px;background:rgba(255,255,255,.75);border:1px solid #8a99ad;border-radius:6px;text-align:center;font-size:15px;font-weight:bold;user-select:all">' + mail + '</p>',
+            '<p style="margin:8px 0;padding:8px 10px;background:var(--soft);border:1px solid var(--bd2);border-radius:6px;text-align:center;font-size:15px;font-weight:bold;user-select:all">' + mail + '</p>',
           buttons: [
             { label: '📋 Kopyala', onClick: function () {
               if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(mail);

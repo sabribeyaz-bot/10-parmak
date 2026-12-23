@@ -4,7 +4,7 @@ Türkçe F ve Q klavye için on parmak yazma programı: dersler, oyunlar ve piya
 
 ## İndirme
 
-**En kolayı, tek dosya:** [10_Parmak_2.4.2_tek_dosya.html](10_Parmak_2.4.2_tek_dosya.html) sayfasını açın, sağ üstteki indirme düğmesine (Download raw file) basın, inen dosyaya çift tıklayın. Dersler, bütün oyunlar ve piyano çalışır. Ağda oynama bu dosyada yoktur.
+**En kolayı, tek dosya:** [10_Parmak_2.5_tek_dosya.html](10_Parmak_2.5_tek_dosya.html) sayfasını açın, sağ üstteki indirme düğmesine (Download raw file) basın, inen dosyaya çift tıklayın. Dersler, bütün oyunlar ve piyano çalışır. Ağda oynama bu dosyada yoktur.
 
 **Ağda oynamak için:** Yeşil **Code** düğmesinden **Download ZIP** seçin, zip'i bir klasöre çıkarın, **10 Parmak.cmd** dosyasına çift tıklayın. Masaüstü kısayolu için **Masaustu kisayolu.cmd** dosyasını bir kez çalıştırın; eski sürümün kısayolunu da yeni sürüme çevirir. Masaüstündeki simgenin aynısı, program böyle açılınca görev çubuğunda da görünür, tek dosyalık sürüm tarayıcı sekmesinde açıldığı için orada tarayıcının simgesi kalır.
 

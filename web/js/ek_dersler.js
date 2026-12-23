@@ -283,7 +283,7 @@ window.EK_DERSLER = [
     ]
   },
 
-  // ---- 5. Sağlık Metinleri Seti (6) ----
+  // ---- 5. Sağlık Metinleri Seti (6 + 12) ----
   {
     id: 'sag1', cat: 'Sağlık Metinleri', t: 'Sağlık 1: Poliklinik Muayene Notu',
     l: [
@@ -348,6 +348,140 @@ window.EK_DERSLER = [
       'intravenöz intramüsküler subkutan oral topikal inhalasyon',
       'bilateral unilateral proksimal distal anterior posterior lateral',
       'konsültasyon endikasyon kontrendikasyon komplikasyon stabilizasyon'
+    ]
+  },
+
+  // ---- Aile hekimliği (12) ----
+  {
+    id: 'sag7', cat: 'Sağlık Metinleri', t: 'Sağlık 7: Gebe İzlemi',
+    l: [
+      'Gebe izlemi: 28 yaş, G2 P1, son adet tarihine göre 24 hafta.',
+      'Şikayeti yok. Bebek hareketlerini düzenli olarak hissediyor.',
+      'TA 110/70 mmHg, kilo 68 kg, ödem yok, fundus haftası ile uyumlu.',
+      'Fetal kalp sesi 144/dk, ritmik. Tam idrar tahlili istendi.',
+      'Demir ve D vitamini kullanımı soruldu, beslenme önerileri verildi.',
+      'Kanama, şiddetli baş ağrısı ve su gelmesi halinde acile başvuracak.'
+    ]
+  },
+  {
+    id: 'sag8', cat: 'Sağlık Metinleri', t: 'Sağlık 8: Bebek ve Çocuk İzlemi',
+    l: [
+      'Bebek izlemi: 6 aylık, zamanında doğum, anne sütü alıyor.',
+      'Kilo 7,8 kg, boy 67 cm, baş çevresi 43 cm, persentilleri uyumlu.',
+      'Desteksiz oturmaya başlamış, sesin geldiği yöne dönüyor.',
+      'Ön fontanel açık ve normal bombelikte, kalça muayenesi doğal.',
+      'Ek gıdaya geçiş anlatıldı; bir yaşından önce bal verilmeyecek.',
+      'Aşı kartı kontrol edildi, sonraki izlem için randevu verildi.'
+    ]
+  },
+  {
+    id: 'sag9', cat: 'Sağlık Metinleri', t: 'Sağlık 9: Aşı Uygulama Kaydı',
+    l: [
+      'Aşı öncesi ateş, alerji ve önceki aşı reaksiyonu sorgulandı.',
+      'Aileye aşının yararları ve olası yan etkileri anlatıldı.',
+      'Soğuk zincir takibi: dolap ısısı 4 C, sabah ve akşam kaydedildi.',
+      'Uygulama yeri, seri numarası ve son kullanma tarihi yazıldı.',
+      'Uygulama sonrası 15 dakika gözlendi, reaksiyon görülmedi.',
+      'Hafif ateş ve kızarıklık olursa ne yapılacağı anlatıldı.'
+    ]
+  },
+  {
+    id: 'sag10', cat: 'Sağlık Metinleri', t: 'Sağlık 10: Hipertansiyon Takibi',
+    l: [
+      'Kontrol: 58 yaş, erkek, 6 yıldır hipertansiyon tanısı ile izleniyor.',
+      'Ev ölçümleri ortalaması 134/82 mmHg, ilaçlarını düzenli kullanıyor.',
+      'Bugünkü ölçüm: sağ kol 136/84, sol kol 132/80 mmHg, nabız 72/dk.',
+      'Baş ağrısı, göğüs ağrısı ve nefes darlığı tarif etmiyor.',
+      'Kreatinin, potasyum, lipid paneli ve idrarda albümin istendi.',
+      'Tuz kısıtlaması, düzenli yürüyüş ve ev takibi önerildi.'
+    ]
+  },
+  {
+    id: 'sag11', cat: 'Sağlık Metinleri', t: 'Sağlık 11: Diyabet Takibi',
+    l: [
+      'Tip 2 diyabet izlemi: 62 yaş, kadın, tanı süresi 9 yıl.',
+      'HbA1c %7,1; açlık glukozu 128 mg/dL; hipoglisemi öyküsü yok.',
+      'Ayak muayenesi: nabızlar açık, yara yok, his kaybı saptanmadı.',
+      'Göz dibi muayenesi için göz hastalıkları polikliniğine yönlendirildi.',
+      'Öğün düzeni, ayak bakımı ve ölçüm saatleri yeniden konuşuldu.',
+      'Üç ay sonra HbA1c sonucu ile kontrole gelecek.'
+    ]
+  },
+  {
+    id: 'sag12', cat: 'Sağlık Metinleri', t: 'Sağlık 12: KOAH ve Astım Kontrolü',
+    l: [
+      'Nefes darlığı son bir haftada artmış, balgam rengi değişmemiş.',
+      'SpO2 %95, solunum sayısı 18/dk, yardımcı solunum kasları doğal.',
+      'Oskültasyonda iki taraflı ekspiryum uzun, seyrek ronküs var.',
+      'İnhaler tekniği izlendi, hata düzeltildi ve yeniden gösterildi.',
+      'Sigarayı bırakma isteği var, bırakma polikliniğine yönlendirildi.',
+      'Yakınması artarsa beklemeden sağlık kuruluşuna başvuracak.'
+    ]
+  },
+  {
+    id: 'sag13', cat: 'Sağlık Metinleri', t: 'Sağlık 13: Çocukta Ateş Muayenesi',
+    l: [
+      'Üç yaşında erkek çocuk, dünden beri ateş ve burun akıntısı var.',
+      'Ateş 38,4 C, nabız 118/dk, genel durumu iyi, çevreyle ilgili.',
+      'Orofarenks hafif hiperemik, kulak zarları doğal, döküntü yok.',
+      'Ense sertliği yok, kapiller dolum süresi 2 saniyenin altında.',
+      'Bol sıvı önerildi, ateş düşürücü dozu kiloya göre hesaplandı.',
+      'Uyku hali, nefes darlığı ya da döküntü olursa hemen gelecek.'
+    ]
+  },
+  {
+    id: 'sag14', cat: 'Sağlık Metinleri', t: 'Sağlık 14: Sevk ve Konsültasyon Yazısı',
+    l: [
+      'Sayın Meslektaşım, hastamı değerlendirmeniz için yönlendiriyorum.',
+      '52 yaşında kadın hasta, üç aydır eforla gelen göğüs ağrısı var.',
+      'Özgeçmişinde hipertansiyon ve hiperlipidemi bulunuyor.',
+      'Çekilen EKG sinüs ritminde, belirgin ST değişikliği izlenmedi.',
+      'İleri tetkik ve tedavi planı açısından görüşünüzü rica ederim.',
+      'İlginiz için teşekkür eder, iyi çalışmalar dilerim.'
+    ]
+  },
+  {
+    id: 'sag15', cat: 'Sağlık Metinleri', t: 'Sağlık 15: Rapor ve Durum Bildirir',
+    l: [
+      'Adı geçen kişi bugün aile sağlığı merkezimizde muayene edilmiştir.',
+      'Yapılan fizik muayenesinde patolojik bulguya rastlanmamıştır.',
+      'Beyanına göre bilinen kronik hastalığı ve ilaç kullanımı yoktur.',
+      'İki gün istirahat etmesi uygundur; üçüncü gün işine başlayabilir.',
+      'Bu belge ilgilinin isteği üzerine düzenlenmiş ve kendisine verilmiştir.',
+      'Tarih, protokol numarası, kaşe ve imza alanları doldurulmuştur.'
+    ]
+  },
+  {
+    id: 'sag16', cat: 'Sağlık Metinleri', t: 'Sağlık 16: Kronik Hastalık İlaç Raporu',
+    l: [
+      'Tanı: Esansiyel hipertansiyon (I10), Tip 2 diyabetes mellitus (E11).',
+      'Hastanın tedavisinin aynı ilaçlarla sürdürülmesi uygun görülmüştür.',
+      'Etken maddeler: Metformin 1000 mg, Ramipril 5 mg, Atorvastatin 20 mg.',
+      'Günlük kullanım: sabah 1, akşam 1; statin akşam alınacaktır.',
+      'İlaç etkileşimi ve böbrek fonksiyonları kontrol edildi.',
+      'Rapor bitiş tarihi hastaya hatırlatıldı, kontrol günü verildi.'
+    ]
+  },
+  {
+    id: 'sag17', cat: 'Sağlık Metinleri', t: 'Sağlık 17: Yaşlı ve Ev Ziyareti',
+    l: [
+      'Ev ziyareti: 81 yaş, kadın, tek başına yaşıyor, kızı destek oluyor.',
+      'Yürüteç ile hareket ediyor, son altı ayda bir kez düşmüş.',
+      'TA 128/74 mmHg, nabız 68/dk, bası yarası saptanmadı.',
+      'Kullandığı yedi ilaç tek tek gözden geçirildi, liste güncellendi.',
+      'Halı kenarları ve banyo zemini için düşme önlemleri anlatıldı.',
+      'Hemşire ziyareti planlandı, yakınının telefonu kaydedildi.'
+    ]
+  },
+  {
+    id: 'sag18', cat: 'Sağlık Metinleri', t: 'Sağlık 18: Sağlıklı Yaşam Danışmanlığı',
+    l: [
+      'Boy 170 cm, kilo 84 kg, vücut kitle indeksi 29,1 kg/m2.',
+      'Hedef: altı ayda ağırlığın yüzde beşi kadar kilo kaybı.',
+      'Haftada en az 150 dakika tempolu yürüyüş önerildi.',
+      'Şekerli içecek yerine su, beyaz ekmek yerine tam buğday ekmeği.',
+      'Uyku süresi, stres ve sigara kullanımı ayrıca konuşuldu.',
+      'Yaşa uygun kanser taramaları anlatıldı, randevusu planlandı.'
     ]
   }
 ];

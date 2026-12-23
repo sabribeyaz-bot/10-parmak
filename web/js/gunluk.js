@@ -29,7 +29,7 @@
     }
     G.final = m.sum.score; G.passed = false;
     var s = streak(), rows = [['Puan', '<b>' + m.sum.score + '</b> puan' + (ok && old != null ? ' <small>bugünün en iyisi ' + days()[t] + '</small>' : '')], ['Doğruluk', '%' + String(K.acc()).replace('.', ',') + ' &nbsp; <small>' + m.sum.hits + ' doğru vuruş, ' + m.sum.words + ' kelime</small>'],
-      ['Oyunlar', m.parts.map(function (p) { return '<span class="chip">' + esc(K.games[p.id].name) + ' ' + p.s + '</span>'; }).join(' ')], ['Gün serisi', '<b>' + s + '</b> gün' + (ok ? '. Yarın yeni bir görev sizi bekliyor.' : '')]];
+      ['Oyunlar', m.parts.map(function (p) { return '<span class="chip">' + esc(K.games[p.id].name) + ' ' + p.s + '</span>'; }).join(' ')], ['Görev serisi', '<b>' + s + '</b> gün' + (ok ? '. Yarın yeni bir görev sizi bekliyor.' : '')]];
     K.showOver(ok ? 'Bugünün görevi tamam!' : 'Görevin sayılması için en az ' + MIN + ' doğru vuruş gerekir', rows, fresh, 'Yeniden oyna (Enter)');
     if (ok && old == null) APP.celebrate(s > 1 ? s + ' günlük seri!' : 'Günlük görev tamam!'); else APP.SND.done(ok);
   }
@@ -37,7 +37,7 @@
   function open() {
     var a = days(), t = key(back(0)), s = streak(), weak, body = document.createElement('div'), cal = ''; K.setLv(level()); weak = K.weak();
     for (var i = 13; i >= 0; i--) { var d = back(i), on = a[key(d)] != null; cal += '<div class="' + (on ? 'on' : '') + (i ? '' : ' now') + '"' + (on ? ' title="' + a[key(d)] + ' puan"' : '') + '>' + d.getDate() + '<br>' + (on ? '✓' : '·') + '</div>'; }
-    body.innerHTML = '<div class="dl-top"><div class="dl-streak"><b>' + s + '</b>gün serisi</div><div>Beş oyun, birer dakika, toplam 5 dakika.<br>' + (weak.measured ? 'Bugün öne çıkacak zayıf tuşlarınız: ' : 'Henüz ölçülmüş zayıf tuşunuz yok, dersinizin yeni harfleri öne çıkacak: ') + weak.keys.map(function (k) { return '<span class="chip">' + esc(k) + '</span>'; }).join(' ') +
+    body.innerHTML = '<div class="dl-top"><div class="dl-streak"><b>' + s + '</b>görev serisi</div><div>Beş oyun, birer dakika, toplam 5 dakika.<br>' + (weak.measured ? 'Bugün öne çıkacak zayıf tuşlarınız: ' : 'Henüz ölçülmüş zayıf tuşunuz yok, dersinizin yeni harfleri öne çıkacak: ') + weak.keys.map(function (k) { return '<span class="chip">' + esc(k) + '</span>'; }).join(' ') +
       '<br>' + (a[t] != null ? '<b>Bugünün görevini tamamladınız: ' + a[t] + ' puan.</b> İsterseniz yeniden oynayabilirsiniz.' : s ? 'Serinizi sürdürmek için bugün de oynayın.' : 'İlk gününüzü bugün başlatın.') + '</div></div>' +
       '<b>Son 14 gün</b><div class="dl-cal">' + cal + '</div><b>Bugünün oyunları</b><div class="dl-games">' + today().map(function (id) { return '<span style="background-image:url(img/oyun_' + id + '.jpg)"><i>' + K.games[id].name + '</i></span>'; }).join('') + '</div>';
     APP.modal({ title: 'Günlük görev', wide: true, body: body, buttons: [{ label: '✗ Kapat' }, { label: '▶ Başla', cls: 'primary', onClick: function () { APP.audio(); setTimeout(run, 0); } }] });

@@ -70,7 +70,9 @@
   }
 
   function bottomRow() {
-    return [gap(3.75), s('space', '', 'T', 6.25), s('altgr', 'Alt Gr', 'R1', 1.25), gap(3.75)];
+    // idle: yazarken kullanılmayan tuşlar, klavye gerçeğine benzesin diye çizilir
+    return [s('lctrl', 'Ctrl', '', 1.25, { idle: true }), s('lwin', 'Win', '', 1.25, { idle: true }), s('lalt', 'Alt', '', 1.25, { idle: true }), s('space', '', 'T', 6.25), s('altgr', 'Alt Gr', 'R1', 1.25),
+      s('rwin', 'Win', '', 1.25, { idle: true }), s('menu', '☰', '', 1.25, { idle: true }), s('rctrl', 'Ctrl', '', 1.25, { idle: true })];
   }
 
   // El ayrım çizgisinin hangi tuşun SOLUNDA olduğu (her satırda)

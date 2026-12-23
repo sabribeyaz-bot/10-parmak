@@ -10,10 +10,13 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function fmtTime(sec) { sec = Math.max(0, Math.round(sec)); var m = Math.floor(sec / 60); return pad(m) + ':' + pad(sec % 60); }
+  function fmtDur(sec) { sec = Math.max(0, Math.round(sec)); var m = Math.round(sec / 60), h = Math.floor(m / 60); return sec < 60 ? sec + ' sn' : h ? h + ' sa' + (m % 60 ? ' ' + m % 60 + ' dk' : '') : m + ' dk'; } // toplam süreler
+  function wpm(v) { return Math.round(num(v) / 5); } // kelime/dk: 5 vuruş bir kelime sayılır
+  function dayKey(t) { var d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function fmtDate(t) { var d = new Date(t); return pad(d.getDate()) + '.' + pad(d.getMonth() + 1) + '.' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
   function num(v) { return (typeof v === 'number' && isFinite(v)) ? v : 0; } // NaN/Infinity koruması
   function now() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
-  APP.esc = esc; APP.fmtTime = fmtTime; APP.fmtDate = fmtDate; APP.num = num;
+  APP.esc = esc; APP.fmtTime = fmtTime; APP.fmtDur = fmtDur; APP.wpm = wpm; APP.dayKey = dayKey; APP.fmtDate = fmtDate; APP.num = num;
 
   function toast(msg, ms) {
     var t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
@@ -37,13 +40,13 @@
       name: name, pin: pin || null, created: Date.now(), lastActive: null,
       layout: layout || 'q1', layoutChosen: !!layout, last: { f: 1, q: 1 },
       options: { mask: false, nobs: true, block: false, show: false },
-      prefs: { theme: 'light', kbColor: 'obsidian', fontFamily: 'consolas', fontSize: 'normal', hands: true, keyboard: true, countdown: true, keySound: true, errSound: true, doneSound: true, applause: true, volume: 100, symbol: '♦', soundProfile: 'daktilo' },
-      results: [], progress: {}, keyStats: {}, confusion: {}, customTexts: [], games: {}
+      prefs: { theme: 'klasik', kbColor: 'tema', fontFamily: 'consolas', fontSize: 'normal', hands: true, keyboard: true, countdown: true, nextLine: true, oneLine: false, fingerColors: true, goalMin: 15, keySound: true, errSound: true, doneSound: true, applause: true, volume: 100, symbol: '♦', soundProfile: 'daktilo' },
+      results: [], progress: {}, keyStats: {}, confusion: {}, customTexts: [], games: {}, playDays: {}
     };
   }
   function fixUser(u) {
     var d = defaultUser(u.name);
-    ['layout', 'last', 'options', 'prefs', 'results', 'progress', 'keyStats', 'confusion', 'customTexts', 'games'].forEach(function (k) {
+    ['layout', 'last', 'options', 'prefs', 'results', 'progress', 'keyStats', 'confusion', 'customTexts', 'games', 'playDays'].forEach(function (k) {
       if (u[k] == null) u[k] = d[k];
     });
     u.options = Object.assign({}, d.options, u.options);
@@ -52,6 +55,7 @@
     if (u.prefs.volV !== 2) { u.prefs.volume = Math.max(100, u.prefs.volume || 0); u.prefs.volV = 2; }
     if (!u.id) u.id = d.id;
     if (u.mufV) undoV3(u);
+    u.results.forEach(function (r) { if (r.type === 'test' && /Isınma/.test(r.title || '')) r.type = 'warmup'; }); // 2.4 ve öncesi ısınmayı hız testi sayıyordu
     return u;
   }
   // 4.x kurulumu (179 dersli müfredat) ilerlemeyi kendi ders numaralarına çevirmişti; 99 derslik numaralara geri alınır.
@@ -153,6 +157,7 @@
   function vol() { var u = APP.user(); return u ? Math.max(0, Math.min(200, u.prefs.volume == null ? 100 : u.prefs.volume)) / 100 : 1; }
   // kısa filtrelenmiş gürültü patlaması
   function burst(t, dur, freq, q, gain) {
+    if (!(gain > 0)) return; // ses kapalıyken üstel geçiş hata verir
     var a = audio(), b = noise(); if (!a || !b) return;
     var src = a.createBufferSource(); src.buffer = b;
     var f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
@@ -250,6 +255,8 @@
     thud: function (g) { if (!fxOn()) return; var t = actx.currentTime, v = vol() * g; boom(t, 0.2, 95, 45, 0.24 * v); burst(t, 0.16, 300, 0.7, 0.4 * v); },
     applause: function () { var u = APP.user(); if (u && u.prefs.applause !== false) applause(); }
   };
+  // Ses çalınamazsa yazma akışı kesilmesin
+  Object.keys(SND).forEach(function (k) { var f = SND[k]; SND[k] = function (x) { try { f(x); } catch (e) { if (window.console) console.warn('ses:', k, e.message); } }; });
   // "Tebrikler!" kutlaması
   function celebrate(text) {
     var el = $('#celebrate'); if (!el) return;
@@ -341,8 +348,8 @@
   }
   function applyKeyboardColor(val) {
     var area = $('.kb-area'); if (!area) return;
-    var key = val || 'obsidian';
-    var hex = KB_PRESETS[key] || (/^#[0-9a-f]{6}$/i.test(key) ? key : KB_PRESETS.obsidian);
+    var key = val || 'tema', u = APP.user(), own = APP.tema(u ? u.prefs.theme : DB.lastTheme).klavye;
+    var hex = key === 'tema' ? own : KB_PRESETS[key] || (/^#[0-9a-f]{6}$/i.test(key) ? key : KB_PRESETS.obsidian);
     var rgb = hexToRgb(hex);
     var lum = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
     var isLight = lum > 0.58;
@@ -352,6 +359,7 @@
       s.setProperty('--kb-border', mixRgb(rgb, -55));
       s.setProperty('--kb-key', 'linear-gradient(180deg, ' + mixRgb(rgb, 18) + ' 0%, ' + mixRgb(rgb, -4) + ' 100%)');
       s.setProperty('--kb-key-border', mixRgb(rgb, -48));
+      s.setProperty('--kb-key-flat', mixRgb(rgb, 7));
       s.setProperty('--kb-key-hi', 'rgba(255,255,255,.75)');
       s.setProperty('--kb-dish', 'radial-gradient(ellipse at 50% 48%, rgba(0,0,0,.07) 0%, rgba(0,0,0,.02) 60%, rgba(255,255,255,.35) 100%)');
       s.setProperty('--kb-fg', '#111827');
@@ -362,13 +370,14 @@
       s.setProperty('--kb-border', mixRgb(rgb, 48));
       s.setProperty('--kb-key', 'linear-gradient(180deg, ' + mixRgb(rgb, 2) + ' 0%, ' + mixRgb(rgb, -14) + ' 100%)');
       s.setProperty('--kb-key-border', mixRgb(rgb, 34));
+      s.setProperty('--kb-key-flat', mixRgb(rgb, -6));
       s.setProperty('--kb-key-hi', 'rgba(255,255,255,.12)');
       s.setProperty('--kb-dish', 'radial-gradient(ellipse at 50% 48%, rgba(0,0,0,.38) 0%, rgba(0,0,0,.14) 58%, rgba(255,255,255,.04) 100%)');
       s.setProperty('--kb-fg', '#f4f7fc');
       s.setProperty('--kb-fg-shadow', '0 1px 1px rgba(0,0,0,.55)');
       s.setProperty('--kb-meta', '#d2dae6');
     }
-    $$('#kb-colors .kbc').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-kbc') === key); });
+    $$('#kb-colors .kbc').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-kbc') === key); if (b.getAttribute('data-kbc') === 'tema') b.style.background = own; });
     var cp = $('#kb-color-pick'); if (cp) cp.value = hex;
   }
   APP.applyKeyboardColor = applyKeyboardColor;
@@ -379,26 +388,20 @@
     courier: '"Courier New", Courier, monospace',
     lucida: '"Lucida Console", Monaco, monospace',
     segoe: '"Segoe UI", Tahoma, sans-serif',
-    calibri: '"Calibri", "Segoe UI", sans-serif',
-    cambria: '"Cambria", Georgia, serif',
-    candara: '"Candara", "Segoe UI", sans-serif',
-    corbel: '"Corbel", "Segoe UI", sans-serif',
-    georgia: 'Georgia, "Times New Roman", serif',
-    palatino: '"Palatino Linotype", "Book Antiqua", serif',
-    tahoma: 'Tahoma, Verdana, sans-serif',
-    trebuchet: '"Trebuchet MS", Tahoma, sans-serif',
     verdana: 'Verdana, Geneva, sans-serif'
   };
   function applyPrefs(u) {
     var b = document.body;
-    var p = u ? u.prefs : { theme: 'light', kbColor: 'obsidian', fontFamily: 'consolas', fontSize: 'normal', hands: true, keyboard: true };
-    b.classList.toggle('dark', p.theme === 'dark');
+    var p = u ? u.prefs : { theme: DB.lastTheme || 'klasik', kbColor: 'tema', fontFamily: 'consolas', fontSize: 'normal', hands: true, keyboard: true };
+    APP.applyTheme(p.theme); if (u) DB.lastTheme = p.theme; // açılış ve kullanıcı ekranı son kullanılan temada kalır
     b.classList.remove('fs-small', 'fs-large', 'fs-xlarge');
     if (p.fontSize && p.fontSize !== 'normal') b.classList.add('fs-' + p.fontSize);
     document.documentElement.style.setProperty('--mono', FONT_MAP[p.fontFamily] || FONT_MAP.consolas);
+    b.classList.toggle('next-line', p.nextLine !== false);
+    b.classList.toggle('one-line', !!p.oneLine); b.classList.toggle('finger-colors', p.fingerColors !== false);
     b.classList.toggle('no-hands', !p.hands);
     b.classList.toggle('no-keyboard', !p.keyboard);
-    applyKeyboardColor(p.kbColor || 'obsidian');
+    applyKeyboardColor(p.kbColor || 'tema');
   }
   APP.applyPrefs = applyPrefs;
 
@@ -418,6 +421,9 @@
         if (k.divider) cls.push('divider');
         if (k.top) cls.push('top');
         if (k.bottom) cls.push('bottom');
+        if (k.idle) cls.push('idle-key');
+        if (k.f && !opts.mini) cls.push('fg' + (k.f === 'T' ? 1 : k.f.charAt(1))); // parmak rengi: iki elde aynı
+        if (k.top || k.bottom) cls.push(L.name === 'q3' ? 'ent-low' : 'ent-iso');
         var label;
         if (k.special) label = k.bottom ? '' : (SPECIAL_LABEL[k.id] != null ? SPECIAL_LABEL[k.id] : esc(k.label));
         else {
@@ -429,7 +435,7 @@
       });
       html += '</div>';
     });
-    container.innerHTML = html;
+    container.innerHTML = html; container.classList.remove('heat-on');
   }
   APP.renderKeyboard = renderKeyboard;
 
@@ -445,6 +451,7 @@
     return res;
   }
   function paintHeat(container, u, layoutName) {
+    container.classList.add('heat-on');
     var h = heatFor(u, layoutName);
     $$('.key', container).forEach(function (el) {
       var r = h[el.getAttribute('data-id')]; var hs = $('.heat', el);
@@ -455,15 +462,16 @@
       el.title = Math.round(rate * 100) + '% hata (' + r.err + '/' + r.hit + ')';
     });
   }
-  function clearHeat(container) { $$('.heat', container).forEach(function (h) { h.style.background = ''; }); }
+  function clearHeat(container) { container.classList.remove('heat-on'); $$('.heat', container).forEach(function (h) { h.style.background = ''; }); }
   APP.heatFor = heatFor; APP.paintHeat = paintHeat; APP.clearHeat = clearHeat;
 
   // ------------------------------------------------------------------ eller (holografik eller görseli + aktif parmak ucu ışığı)
   function renderHands() {
     var svg = $('#hands'); svg.setAttribute('viewBox', '0 0 362 171');
     var T = { L5: [71, 43], L4: [104, 30], L3: [128, 26], L2: [152, 47], L1: [163, 102], R1: [200, 102], R2: [211, 47], R3: [234, 26], R4: [259, 30], R5: [291, 43] };
-    var o = '<defs><radialGradient id="tipglow" cx=".5" cy=".5" r=".55"><stop offset="0" stop-color="#fef08a"/><stop offset=".45" stop-color="#4ade80" stop-opacity=".95"/><stop offset="1" stop-color="#16a34a" stop-opacity="0"/></radialGradient></defs>' +
+    var o = '<defs><radialGradient id="tipglow" cx=".5" cy=".5" r=".55"><stop offset="0" stop-color="#fef08a"/><stop offset=".45" style="stop-color:var(--hl1)" stop-opacity=".95"/><stop offset="1" style="stop-color:var(--hl2)" stop-opacity="0"/></radialGradient></defs>' +
       '<image href="img/eller_holo.png" x="-14" y="-34" width="390" height="235" opacity=".95"/>';
+    Object.keys(T).forEach(function (k) { o += '<circle class="ring fg' + k.charAt(1) + '" cx="' + T[k][0] + '" cy="' + T[k][1] + '" r="6.5"/>'; });
     Object.keys(T).forEach(function (k) { o += '<ellipse class="tip" id="tip-' + k + '" cx="' + T[k][0] + '" cy="' + T[k][1] + '" rx="12" ry="12"/>'; });
     svg.innerHTML = o;
   }
@@ -471,13 +479,13 @@
   // Açılış ve kullanıcı ekranlarındaki eğik, soluk klavye çizimi
   function renderBgKeyboards() {
     var rows = [['"', '1', '2', '3', '4', '5', '6'], ['⭾', 'Q', 'W', 'E', 'R', 'T'], ['Caps', 'A', 'S', 'D', 'F', 'G'], ['⇧', '<', 'Z', 'X', 'C', 'V', 'B']];
-    var s = '<g transform="translate(60,40) rotate(-18) skewX(-12)" fill="rgba(255,255,255,.10)" stroke="rgba(255,255,255,.35)" stroke-width="1.5">';
+    var s = '<g transform="translate(60,40) rotate(-18) skewX(-12)" style="fill:var(--bgk-f);stroke:var(--bgk-s)" stroke-width="1.5">';
     rows.forEach(function (r, i) {
       var x = i * 26;
       r.forEach(function (t, j) {
         var w = (j === 0 && i > 0) ? 66 + i * 10 : 62;
         s += '<rect x="' + x + '" y="' + (i * 74) + '" width="' + w + '" height="66" rx="6"/>';
-        s += '<text x="' + (x + 12) + '" y="' + (i * 74 + 40) + '" font-size="' + (t.length > 2 ? 20 : 34) + '" fill="rgba(110,125,150,.35)" stroke="none" font-style="italic">' + esc(t) + '</text>';
+        s += '<text x="' + (x + 12) + '" y="' + (i * 74 + 40) + '" font-size="' + (t.length > 2 ? 20 : 34) + '" style="fill:var(--bgk-t);stroke:none" font-style="italic">' + esc(t) + '</text>';
         x += w + 8;
       });
     });
@@ -580,44 +588,53 @@
     }
   }
 
-  // ------------------------------------------------------------------ hız göstergesi (orijinal: gümüş çerçeve, 0–500)
-  var GAUGE_MAX = 500, GAUGE_SEGS = 24;
+  // ------------------------------------------------------------------ hız göstergesi
+  // Kadranın üst sınırı kişinin hızına ve dersin hedefine göre seçilir; hedef kadranda çizgiyle gösterilir
+  var GAUGE_MAX = 500, GAUGE_SEGS = 24, gaugeGoal = 0;
   function gaugeAngle(v) { return -130 + 260 * Math.min(1, Math.max(0, v / GAUGE_MAX)); }
   function polar(cx, cy, r, deg) { var a = (deg - 90) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }
   function renderGauge() {
     var g = $('#gauge');
     var s = '<defs>' +
-      '<radialGradient id="gsegbg" cx=".4" cy=".3" r=".85"><stop offset="0" stop-color="#1e293b"/><stop offset=".7" stop-color="#0f172a"/><stop offset="1" stop-color="#090d16"/></radialGradient>' +
-      '<radialGradient id="gsegin" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#243552"/><stop offset="1" stop-color="#111b2e"/></radialGradient>' +
+      '<radialGradient id="gsegbg" cx=".4" cy=".3" r=".85"><stop offset="0" style="stop-color:var(--g1)"/><stop offset=".7" style="stop-color:var(--g2)"/><stop offset="1" style="stop-color:var(--g3)"/></radialGradient>' +
+      '<radialGradient id="gsegin" cx=".4" cy=".3" r=".8"><stop offset="0" style="stop-color:var(--g1)"/><stop offset="1" style="stop-color:var(--g3)"/></radialGradient>' +
       '</defs>';
     s += '<circle cx="105" cy="105" r="102" fill="url(#gsegbg)" stroke="rgba(186,214,248,.48)" stroke-width="2" filter="drop-shadow(0 4px 10px rgba(10,18,34,.42))"/>';
     for (var i = 0; i < GAUGE_SEGS; i++) {
       var a = -130 + (260 * i / (GAUGE_SEGS - 1));
       var p1 = polar(105, 105, 92, a), p2 = polar(105, 105, 76, a);
-      s += '<line class="g-seg" data-i="' + i + '" x1="' + p1[0].toFixed(1) + '" y1="' + p1[1].toFixed(1) + '" x2="' + p2[0].toFixed(1) + '" y2="' + p2[1].toFixed(1) + '" stroke="rgba(71,85,105,.38)" stroke-width="5.2" stroke-linecap="round"/>';
+      s += '<line class="g-seg" data-i="' + i + '" x1="' + p1[0].toFixed(1) + '" y1="' + p1[1].toFixed(1) + '" x2="' + p2[0].toFixed(1) + '" y2="' + p2[1].toFixed(1) + '" style="stroke:rgba(148,163,184,.24)" stroke-width="5.2" stroke-linecap="round"/>';
     }
-    for (var v = 0; v <= GAUGE_MAX; v += 100) {
+    for (var v = 0; v <= GAUGE_MAX; v += GAUGE_MAX / 5) {
       var t = polar(105, 105, 65, gaugeAngle(v));
       s += '<text x="' + t[0].toFixed(1) + '" y="' + (t[1] + 3.5).toFixed(1) + '" text-anchor="middle" font-size="9.5" font-weight="700" fill="#94a3b8" font-family="DejaVu Sans, Verdana, sans-serif">' + v + '</text>';
     }
-    s += '<circle cx="105" cy="105" r="53" fill="url(#gsegin)" stroke="rgba(56,189,248,.55)" stroke-width="1.6"/>';
+    if (gaugeGoal) {
+      var g1 = polar(105, 105, 99, gaugeAngle(gaugeGoal)), g2 = polar(105, 105, 71, gaugeAngle(gaugeGoal));
+      s += '<line x1="' + g1[0].toFixed(1) + '" y1="' + g1[1].toFixed(1) + '" x2="' + g2[0].toFixed(1) + '" y2="' + g2[1].toFixed(1) + '" stroke="#fbbf24" stroke-width="4" stroke-linecap="round"/><text x="105" y="178" text-anchor="middle" font-size="11" font-weight="700" fill="#fbbf24" font-family="DejaVu Sans, Verdana, sans-serif">hedef ' + gaugeGoal + '</text>';
+    }
+    s += '<circle class="g-ring" cx="105" cy="105" r="53" fill="url(#gsegin)" style="stroke:var(--gl)" stroke-opacity=".7" stroke-width="1.6"/>';
     g.innerHTML = s;
   }
+  function scaleGauge(goal) {
+    var u = APP.user(), top = u.results.slice(-20).reduce(function (a, r) { return Math.max(a, num(r.net)); }, 0), need = Math.max(goal * 1.5, top * 1.25);
+    GAUGE_MAX = [150, 200, 250, 300, 400, 500].filter(function (x) { return x >= need; })[0] || Math.ceil(need / 100) * 100; gaugeGoal = goal; renderGauge();
+  }
   function setGauge(v, live) {
-    v = Math.round(num(v));
+    v = Math.round(num(v)); var reached = gaugeGoal > 0 && v >= gaugeGoal; $('#gauge-wrap').classList.toggle('reached', reached);
     var ratio = Math.min(1, Math.max(0, v / GAUGE_MAX));
     var lit = v > 0 ? Math.max(1, Math.round(ratio * GAUGE_SEGS)) : 0;
     $$('#gauge .g-seg').forEach(function (el, i) {
       if (i < lit) {
-        var col = i < 9 ? '#22d3ee' : (i < 15 ? '#10b981' : (i < 19 ? '#f59e0b' : '#f43f5e'));
-        el.setAttribute('stroke', col);
+        var col = reached ? '#34d399' : 'var(--gl)';
+        el.style.stroke = col;
         el.style.filter = 'drop-shadow(0 0 3px ' + col + ')';
       } else {
-        el.setAttribute('stroke', 'rgba(71,85,105,.38)');
+        el.style.stroke = 'rgba(148,163,184,.24)';
         el.style.filter = '';
       }
     });
-    $('#gauge-value').textContent = v;
+    $('#gauge-value').textContent = v; $('#gauge-wpm').textContent = v ? wpm(v) + ' kelime/dk' : '';
     $('#gauge-live').textContent = live != null ? ('anlık: ' + Math.round(num(live))) : '';
   }
 
@@ -628,7 +645,7 @@
   }
 
   // ------------------------------------------------------------------ yazma oturumu
-  // S.mode: 'lesson' | 'test' | 'custom' | 'drill'
+  // S.mode: 'lesson' | 'test' | 'warmup' | 'custom' | 'drill'
   var S = null;
   var tick = null;
   function newSession(cfg) {
@@ -661,9 +678,10 @@
   APP.successIndex = successIndex;
   APP.session = function () { return S; };
 
+  function goalOf() { return S.mode === 'lesson' ? targetNet(S.n) : S.mode === 'test' ? DB.settings.passNet.orta || 100 : 0; } // göstergedeki hedef
   function loadExercise(cfg) {
     if (S && (S.state === 'running' || S.state === 'paused' || S.state === 'countdown')) stopRun(true);
-    S = newSession(cfg);
+    S = newSession(cfg); scaleGauge(goalOf()); setGauge(0);
     renderAll();
     updateButtons();
   }
@@ -757,7 +775,11 @@
       if (complete) { p.bestNet = Math.max(p.bestNet, r.net); p.bestAcc = Math.max(p.bestAcc, r.acc); }
       if (passed) { p.passed = true; p.passedAt = p.passedAt || r.t; }
     }
-    save();
+    if (S.textId && S.textId.indexOf('ek_') === 0) { // ek dersler: hız barajı yok, bitirmek ve doğruluk yeter
+      var ek = u.progress[S.textId] || (u.progress[S.textId] = { tries: 0, bestNet: 0, bestAcc: 0, passed: false }); ek.tries++;
+      if (complete) { ek.bestNet = Math.max(ek.bestNet, r.net); ek.bestAcc = Math.max(ek.bestAcc, r.acc); if (m.acc >= DB.settings.passAcc) { ek.passed = true; ek.passedAt = ek.passedAt || r.t; } }
+    }
+    save(); APP.goalCheck();
     var goal = passed || (S.mode === 'test' && complete && m.acc >= DB.settings.passAcc && m.net >= target);
     if (goal) celebrate(S.mode === 'test' ? 'Tebrikler! Hedef hıza ulaştınız' : 'Tebrikler! Dersi geçtiniz');
     else SND.done(S.mode !== 'lesson' && complete);
@@ -842,20 +864,28 @@
   APP.dailyStats = function (u) {
     u = u || APP.user();
     if (!u || !u.results) return { todaySec: 0, streak: 0 };
-    var dayKey = function (ts) {
-      var d = new Date(ts);
-      return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-    };
-    var today = dayKey(Date.now()), todaySec = 0, days = {};
-    u.results.forEach(function (r) {
-      var k = dayKey(r.t);
-      days[k] = true;
-      if (k === today) todaySec += (r.sec || 0);
-    });
+    var days = {}, G = u.games || {}, todaySec = daySec(u, dayKey(Date.now()));
+    u.results.forEach(function (r) { days[dayKey(r.t)] = true; });
+    Object.keys(u.playDays || {}).forEach(function (k) { days[k] = true; });
+    // Oyun süresi 2.5'ten önce tutulmuyordu; o günler skorlardan ve günlük görevlerden bilinir
+    Object.keys(G.scores || {}).forEach(function (id) { G.scores[id].forEach(function (r) { days[dayKey(r.t)] = true; }); });
+    Object.keys(G.daily && G.daily.days || {}).forEach(function (k) { days[k] = true; });
     var streak = 0, cur = new Date();
     if (!days[dayKey(cur.getTime())]) cur.setDate(cur.getDate() - 1);
     while (days[dayKey(cur.getTime())]) { streak++; cur.setDate(cur.getDate() - 1); }
     return { todaySec: todaySec, streak: streak };
+  };
+  // Bir günde ders, test, oyun ve piyanoda geçen süre (sn)
+  function daySec(u, k) { return u.results.reduce(function (a, r) { return a + (dayKey(r.t) === k ? num(r.sec) : 0); }, 0) + num((u.playDays || {})[k]); }
+  APP.daySec = daySec;
+  // Oyun ve piyano döngüleri her karede çağırır; oyun bitince ya da ekrandan çıkınca kaydedilir
+  var played = 0;
+  APP.playTick = function (dt) { var u = APP.user(); if (!u) return; var k = dayKey(Date.now()); u.playDays[k] = num(u.playDays[k]) + dt; played += dt; };
+  APP.playSave = function () { if (played > 0.5) { played = 0; save(); APP.goalCheck(); } };
+  // Günlük hedefe ulaşılınca günde bir kez haber verilir
+  APP.goalCheck = function () {
+    var u = APP.user(), k = dayKey(Date.now()); if (!u || !u.prefs.goalMin || u.goalDay === k || daySec(u, k) < u.prefs.goalMin * 60) return;
+    u.goalDay = k; save(); setTimeout(function () { toast('Günlük hedefiniz tamam: ' + u.prefs.goalMin + ' dakika çalıştınız.', 4000); }, 600);
   };
   function typeChar(ch) {
     if (!S || S.state !== 'running') return;
@@ -893,10 +923,8 @@
     S.doneCorrect += S.buf.filter(function (b) { return b.ok; }).length + 1;
     S.buf = []; S.lineIdx++;
     SND.line(); pressKey('\n', false);
-    if (S.lineIdx >= S.lines.length) {
-      if (S.refill) { S.lines = S.lines.concat(S.refill()); }
-      else { finish(true); return; }
-    }
+    if (S.refill && S.lineIdx >= S.lines.length - 1) S.lines = S.lines.concat(S.refill()); // sıradaki satır önizlemesi boş kalmasın
+    if (S.lineIdx >= S.lines.length) { finish(true); return; }
     renderAll();
   }
   function backspace() {
@@ -905,7 +933,7 @@
     if (S.buf.length) S.buf.pop();
     renderAll();
   }
-  function flash() { var el = $('#input-line'); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+  function flash() { [$('#input-line'), $('#sample-line')].forEach(function (el, i) { if (i && !APP.user().prefs.oneLine) return; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }); }
   function pressKey(ch, wrong) {
     var info = window.KLAVYE.keysFor(APP.user().layout, ch);
     if (!info) return;
@@ -985,6 +1013,7 @@
   function renderLines() {
     var u = APP.user(), o = u.options;
     var sample = $('#sample-line'), input = $('#input-line');
+    $('#next-line').textContent = S.state === 'done' || S.state === 'idle' ? '' : S.state === 'countdown' || S.lines[S.lineIdx + 1] != null ? S.lines[S.lineIdx + 1] || '' : 'son satır';
     if (S.state === 'idle' || S.state === 'countdown') {
       sample.textContent = S.state === 'countdown' ? (S.lines[0] || '') : '';
       input.innerHTML = '<span class="caret"></span>';
@@ -1043,6 +1072,7 @@
     var tg = '';
     if (S.mode === 'lesson') tg = 'Hedef: %' + DB.settings.passAcc + ' doğruluk, ' + targetNet(S.n) + ' net kar/dk';
     else if (S.mode === 'test') tg = 'Hız testi • ' + Math.round(S.limitSec / 60) + ' dk';
+    else if (S.mode === 'warmup') tg = 'Isınma • ' + Math.round(S.limitSec / 60) + ' dk';
     else tg = S.mode === 'drill' ? 'Zayıf tuş alıştırması' : 'Serbest metin';
     $('#target-text').textContent = tg;
   }
@@ -1051,8 +1081,9 @@
     var u = APP.user();
     $('#lesson-info').textContent = S.title || '—';
     var ds = APP.dailyStats(u);
-    var dTxt = 'Bugün: ' + Math.round(ds.todaySec / 60) + ' dk' + (ds.streak ? ' · Seri: ' + ds.streak + ' gün' : '');
-    $('#session-user').innerHTML = '<small style="color:#4e5f7a;font-size:11px;margin-right:10px">' + esc(dTxt) + '</small>' + esc(u.name);
+    var goal = u.prefs.goalMin, min = Math.floor(ds.todaySec / 60);
+    var dTxt = 'Bugün ' + min + (goal ? ' / ' + goal : '') + ' dk' + (goal && ds.todaySec >= goal * 60 ? ' ✓' : '') + (ds.streak ? ' · Çalışma serisi ' + ds.streak + ' gün' : '');
+    $('#day-text').textContent = dTxt; $('#day-bar').style.width = goal ? Math.min(100, ds.todaySec / goal / 0.6) + '%' : '0'; $('#session-user').textContent = u.name;
     var st = $('#lesson-status'); st.className = 'status'; st.textContent = '';
     if (S.mode === 'lesson') {
       var p = u.progress[S.fam + S.n];
@@ -1063,7 +1094,7 @@
     } else if (S.mode === 'test') {
       var best = u.results.filter(function (r) { return r.type === 'test'; }).reduce(function (a, r) { return Math.max(a, r.net); }, 0);
       st.textContent = best ? 'En iyi test: ' + best + ' net' : 'İlk hız testi';
-    } else st.textContent = S.lines.length + ' satır';
+    } else if (S.mode === 'warmup') st.textContent = '5 dakika'; else st.textContent = S.lines.length + ' satır';
   }
 
   function updateButtons() {
@@ -1071,8 +1102,6 @@
     var locked = S && S.mode === 'lesson' && !isUnlocked(APP.user(), S.fam, S.n);
     var go = $('#btn-start');
     go.disabled = st === 'countdown' || locked;
-    var goUse = $('use', go);
-    if (goUse) goUse.setAttribute('href', st === 'running' ? '#i-pause' : '#i-play');
     go.classList.toggle('is-running', st === 'running');
     go.title = st === 'running' ? 'Duraklat (Esc)' : (st === 'paused' ? 'Devam et (Esc)' : 'Başlat (Enter)');
     $('#btn-stop').disabled = !(st === 'running' || st === 'paused' || st === 'countdown');
@@ -1094,7 +1123,7 @@
     $('#heat-legend').classList.add('hidden');
     $$('#layout-radios input').forEach(function (r) { r.checked = r.value === u.layout; });
     $('#opt-mask').checked = u.options.mask; $('#opt-nobs').checked = u.options.nobs;
-    $('#opt-block').checked = u.options.block; $('#opt-show').checked = u.options.show;
+    $('#opt-one').checked = !!u.prefs.oneLine; $('#opt-block').checked = u.options.block; $('#opt-show').checked = u.options.show;
     setGauge(0);
     loadLesson(u.last[fam(u.layout)] || 1);
     focusInput();
@@ -1109,6 +1138,7 @@
     [['#opt-mask', 'mask'], ['#opt-nobs', 'nobs'], ['#opt-block', 'block'], ['#opt-show', 'show']].forEach(function (p) {
       $(p[0]).addEventListener('change', function (e) { var u = APP.user(); u.options[p[1]] = e.target.checked; save(); renderAll(); focusInput(); });
     });
+    $('#opt-one').addEventListener('change', function (e) { var u = APP.user(); u.prefs.oneLine = e.target.checked; save(); applyPrefs(u); renderAll(); focusInput(); });
     $$('#layout-radios input').forEach(function (r) {
       r.addEventListener('change', function () {
         var u = APP.user(); var oldFam = fam(u.layout);

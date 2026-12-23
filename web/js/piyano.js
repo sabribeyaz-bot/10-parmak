@@ -331,7 +331,7 @@
     raf = 0; if (!P || !active()) return;
     var dt = Math.min(0.05, Math.max(0, (t - last) / 1000)), k; last = t;
     if (APP.modalOpen()) pause();
-    if (P.state === 'run') P.t += dt;
+    if (P.state === 'run') { P.t += dt; APP.playTick(dt); }
     if (P.state === 'demo') P.t += dt;
     if (!P.free && (P.state === 'demo' || P.state === 'run') && clock(dt)) { if (P.state === 'demo') { restart(); return; } finish(); }
     if (!P.free) P.scroll += (P.p - P.scroll) * (1 - Math.exp(-dt * 16));
@@ -350,7 +350,7 @@
   function stars(k) { return '★★★'.slice(0, k) + '☆☆☆'.slice(0, 3 - k); }
   function finish() {
     ogren(); if (P.sec >= 0) { tekrar(); return; }
-    P.state = 'over'; P.endAt = performance.now();
+    APP.playSave(); P.state = 'over'; P.endAt = performance.now();
     var p = pdata(), a = acc(), fl = flow(), sp = P.src === 'nota' ? 0 : Math.round(P.ok / Math.max(1, P.t) * 60), st = 1 + (a >= 95 ? 1 : 0) + (fl >= 90 ? 1 : 0), old = p.songs[P.song.id] || { st: 0, sp: 0, n: 0 };
     if (!P.work) p.songs[P.song.id] = { st: Math.max(old.st, st), sp: Math.max(old.sp, sp), n: old.n + 1 }; APP.save();
     $('#pn-over-title').innerHTML = esc(P.song.ad) + (P.work ? ', %' + Math.round(P.rate * 100) + ' hızda çalışma turu bitti' : ' tamamlandı! <span class="stars">' + stars(st) + '</span>');
@@ -372,7 +372,7 @@
   }
   function menu() {
     var s = APP.session(), id = P && P.song && P.song.id; if (s && s.state === 'running') APP.pause();
-    silence(); P = null; cal.sec = -1; cal.rate = 1; APP.show('screen-piano'); $('#piano-play').classList.add('hidden'); $('#piano-menu').classList.remove('hidden'); render();
+    APP.playSave(); APP.renderAll(); silence(); P = null; cal.sec = -1; cal.rate = 1; APP.show('screen-piano'); $('#piano-play').classList.add('hidden'); $('#piano-menu').classList.remove('hidden'); render();
     var b = $('#piano-songs [data-song="' + (id || 'yildiz') + '"]'); if (b) b.focus({ preventScroll: true });
   }
   function render() {

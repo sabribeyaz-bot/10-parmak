@@ -2,33 +2,33 @@
 #games-top { position: absolute; left: 8px; top: 96px; width: 944px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .gtop { display: flex; align-items: center; gap: 10px; height: 56px; padding: 5px 12px 5px 8px; border: 1px solid rgba(255,255,255,.45); border-radius: 12px; text-align: left; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.4); box-shadow: 0 3px 8px rgba(15,23,42,.3); transition: transform .15s, box-shadow .15s; }
 .gtop:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(15,23,42,.38); }
-.gtop:focus-visible, #badges-open:focus-visible { outline: 2px solid #1d4fb8; outline-offset: 1px; }
+.gtop:focus-visible, #badges-open:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 .gtop b { display: block; font-size: 16px; line-height: 19px; }
 .gtop small { display: block; font-size: 11px; line-height: 13px; }
 .gtop-i { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 11px; font-size: 20px; font-weight: 700; background: #0f172a; }
 .gtop-i svg { width: 36px; height: 36px; }
-#daily-open { background: linear-gradient(155deg, #c2410c 0%, #9a3412 60%, #7c2d12 100%); }
-#net-open { background: linear-gradient(155deg, #047857 0%, #065f46 60%, #064e3b 100%); }
-#cup-open { background: linear-gradient(155deg, #4338ca 0%, #3730a3 60%, #312e81 100%); }
+#daily-open { background: var(--g-daily); }
+#net-open { background: var(--g-games); }
+#cup-open { background: var(--g-piano); }
 #games-grid { position: absolute; left: 8px; top: 160px; width: 944px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 #games-grid .gcard { height: 106px; padding: 6px 7px; gap: 8px; }
 #games-grid .gpic { width: 56px; margin: -6px 0 -6px -7px; }
 #games-grid .gtxt { min-width: 0; gap: 2px; font-size: 10px; line-height: 12px; }
 #games-grid .gtxt b { font-size: 13px; line-height: 16px; white-space: nowrap; }
-#badges-open { position: absolute; left: 769.6px; top: 388px; width: 182.4px; height: 106px; display: flex; align-items: center; justify-content: center; gap: 12px; border: 1px solid #cbd5e1; border-radius: 12px; text-align: left; color: #0f172a; background: linear-gradient(165deg, #ffffff 0%, #e2e8f0 100%); box-shadow: 0 3px 8px rgba(15,23,42,.25); }
+#badges-open { position: absolute; left: 769.6px; top: 388px; width: 182.4px; height: 106px; display: flex; align-items: center; justify-content: center; gap: 12px; border: 1px solid var(--bd); border-radius: 12px; text-align: left; color: var(--fg); background: var(--surf); box-shadow: 0 3px 8px rgba(15,23,42,.25); }
 #badges-open b { display: block; font-size: 15px; }
-#badges-open small { font-size: 12px; color: #334155; }
+#badges-open small { font-size: 12px; color: var(--fg2); }
 #badges-open .medal { width: 46px; height: 46px; font-size: 22px; }
 .badges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 12px; }
-.badges .badge small { display: block; font-size: 10px; line-height: 12px; color: #475569; }
+.badges .badge small { display: block; font-size: 10px; line-height: 12px; color: var(--fg2); }
 
 /* günlük görev penceresi */
 .dl-top { display: flex; align-items: center; gap: 18px; margin-bottom: 10px; }
-.dl-streak { flex: none; width: 92px; padding: 8px 0; border-radius: 14px; text-align: center; color: #fff; background: linear-gradient(155deg, #c2410c, #7c2d12); }
+.dl-streak { flex: none; width: 92px; padding: 8px 0; border-radius: 14px; text-align: center; color: #fff; background: var(--g-daily); }
 .dl-streak b { display: block; font-size: 32px; line-height: 34px; }
 .dl-cal { display: grid; grid-template-columns: repeat(14, 1fr); gap: 5px; margin: 6px 0 12px; }
-.dl-cal div { padding: 4px 0; border: 1px solid #94a3b8; border-radius: 8px; text-align: center; font-size: 11px; line-height: 14px; color: #475569; background: #f1f5f9; }
-.dl-cal div.on { color: #14532d; font-weight: 700; border-color: #2d8a27; background: linear-gradient(#e9fbe6, #b4e6ac); }
+.dl-cal div { padding: 4px 0; border: 1px solid var(--bd2); border-radius: 8px; text-align: center; font-size: 11px; line-height: 14px; color: var(--fg2); background: var(--soft); }
+.dl-cal div.on { color: var(--ok); font-weight: 700; border-color: var(--ok); background: var(--done); }
 .dl-cal div.now { box-shadow: 0 0 0 2px #c2410c; }
 .dl-games { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .dl-games span { position: relative; height: 96px; border-radius: 10px; overflow: hidden; background: #0f172a center / cover; }
@@ -36,8 +36,8 @@
 
 /* turnuva */
 .cup-steps { display: flex; flex-wrap: wrap; gap: 6px; }
-.cup-steps span { padding: 3px 10px; border-radius: 12px; font-size: 12px; color: #1e293b; background: #cbd5e1; }
+.cup-steps span { padding: 3px 10px; border-radius: 12px; font-size: 12px; color: var(--fg); background: var(--bd); }
 .cup-steps .done { color: #fff; background: #15803d; }
 .cup-steps .now { color: #fff; background: #4338ca; }
-.net-coop { color: #065f46; font-weight: 700; }
+.net-coop { color: var(--ok); font-weight: 700; }
 #net-body .nrow .txtbtn { padding-left: 9px; padding-right: 9px; }
