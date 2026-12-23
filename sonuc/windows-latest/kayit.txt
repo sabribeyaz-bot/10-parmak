@@ -1,0 +1,17 @@
+﻿oturum: 2 explorer: 1 Microsoft Windows Server 2025 Datacenter
+t1 :: msedge | Chrome_WidgetWin_2 | Translate page from Turkish? | kimlik=(0) | simge=(0) | komut=(0)
+t1 :: msedge | Chrome_WidgetWin_1 | 10 Parmak | kimlik=MSEdge._/D:/a/10-parmak/web/index.html | simge=(0) | komut=(0)
+  WM_GETICON 0 = 393857
+  WM_GETICON 1 = 328335
+  WM_GETICON 2 = 393857
+t1 :: WindowsTerminal | CASCADIA_HOSTING_WINDOW_CLASS | C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent | kimlik=(0) | simge=(0) | komut=(0)
+t1 :: explorer | Progman | Program Manager | kimlik=(0) | simge=(0) | komut=(0)
+t2 :: msedge | Chrome_WidgetWin_2 | Translate page from Turkish? | kimlik=(0) | simge=(0) | komut=(0)
+t2 :: msedge | Chrome_WidgetWin_1 | 10 Parmak | kimlik=MSEdge._/D:/a/10-parmak/web/index.html | simge=(0) | komut=(0)
+  WM_GETICON 0 = 393857
+  WM_GETICON 1 = 328335
+  WM_GETICON 2 = 393857
+t2 :: WindowsTerminal | CASCADIA_HOSTING_WINDOW_CLASS | C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent | kimlik=(0) | simge=(0) | komut=(0)
+t2 :: explorer | Progman | Program Manager | kimlik=(0) | simge=(0) | komut=(0)
+C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File D:\a\10-parmak\10-parmak\ag_yardimcisi.ps1 -Port 50382 -Anahtar 26365x13695x9178x25243
+"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"  --app="file:///D:/a/10-parmak/10-parmak/web/index.html#ag=50382.26365x13695x9178x25243" 
