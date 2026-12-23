@@ -17,7 +17,7 @@ jobs:
       run:
         shell: powershell
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Surumu oku
         id: surum
         run: |
@@ -38,9 +38,22 @@ jobs:
         timeout-minutes: 5
         run: |
           $hedef = "$env:LOCALAPPDATA\10Parmak"
-          Start-Process '.\${{ steps.surum.outputs.ad }}' -ArgumentList '/Q'
+          $exe = Start-Process '.\${{ steps.surum.outputs.ad }}' -PassThru
+          # Kullanici gibi: kurulum sorusuna Evet, bitis penceresine Tamam (varsayilan dugmeler, Enter)
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          function Pencere {
+            $kos = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ProcessIdProperty), $exe.Id
+            foreach ($w in [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', $kos)) {
+              $alt = @($w.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition))
+              "Pencere: $($w.Current.Name) | $(($alt | ForEach-Object { $_.Current.Name }) -join ' / ')" | Out-Host
+              $d = $alt | Where-Object { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' -and $_.Current.Name -match '^(&?Yes|&?Evet|OK|Tamam)$' } | Select-Object -First 1
+              if ($d) { try { $d.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() } catch { "$_" | Out-Host } }
+            }
+          }
           $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) '10 Parmak.lnk'
-          for ($i = 0; $i -lt 60 -and -not (Test-Path $lnk); $i++) { Start-Sleep 1 }
+          for ($i = 0; $i -lt 45 -and -not (Test-Path $lnk); $i++) { Start-Sleep 1; Pencere }
+          for ($i = 0; $i -lt 8 -and -not $exe.HasExited; $i++) { Start-Sleep 1; Pencere }
+          Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'cmd|powershell|Kurulum' } | ForEach-Object { "$($_.Name) $($_.CommandLine)".Substring(0, [Math]::Min(200, "$($_.Name) $($_.CommandLine)".Length)) }
           if (-not (Test-Path $lnk)) { throw 'Masaustu kisayolu olusmadi' }
           $hedefi = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk).TargetPath
           if ($hedefi -ne "$hedef\10 Parmak.cmd") { throw "Kisayol yanlis: $hedefi" }
