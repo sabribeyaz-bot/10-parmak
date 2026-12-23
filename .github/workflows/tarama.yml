@@ -20,19 +20,16 @@ jobs:
           $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
           & $mp -SignatureUpdate | Select-Object -Last 1
           $t = 'D:\tara'; New-Item -ItemType Directory $t -Force | Out-Null
-          Invoke-WebRequest -UseBasicParsing 'https://github.com/sabribeyaz-bot/10-parmak/archive/refs/heads/main.zip' -OutFile "$t\10-parmak-main.zip"
+          Set-Service WinDefend -StartupType Automatic -ErrorAction SilentlyContinue
+          Get-MpComputerStatus | Format-List RealTimeProtectionEnabled, AntivirusSignatureVersion, AntivirusSignatureLastUpdated
+          $b = 'https://github.com/sabribeyaz-bot/10-parmak'
+          Invoke-WebRequest -UseBasicParsing "$b/archive/refs/heads/main.zip" -OutFile "$t\10-parmak-main.zip"
+          Invoke-WebRequest -UseBasicParsing "$b/raw/main/10_Parmak_2.3_tek_dosya.html" -OutFile "$t\tek.html"
+          foreach ($f in "$t\10-parmak-main.zip", "$t\tek.html") { Set-Content $f -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3`r`nHostUrl=$b" }
           Expand-Archive "$t\10-parmak-main.zip" $t -Force
-          $r = "$t\10-parmak-main"
-          New-Item -ItemType Directory "$t\ac" | Out-Null; & 7z x "$r\10_Parmak_Kurulum_2.3.exe" "-o$t\ac" -y | Out-Null
-          $liste = @("$t\10-parmak-main.zip", "$r\10_Parmak_Kurulum_2.3.exe", "$t\ac\kur.cmd", "$t\ac\kur.ps1", "$r\ag_yardimcisi.ps1", "$r\10 Parmak.cmd", "$r\hotkey_10_parmak-\HotKey.exe", "$r\hotkey_10_parmak-\Dersler", "$r\arsiv", "$r\araclar", "$r\web", "$r\10_Parmak_2.3_tek_dosya.html")
-          "=== DEFENDER (bulut koruma yuksek)"
-          foreach ($h in $liste) { $c = & $mp -Scan -ScanType 3 -File $h -DisableRemediation; "$LASTEXITCODE | $($h.Substring(8)) | $(($c | Select-String 'Threat  |found') -join ' ')" }
-          "=== CLAMAV"
-          choco install clamav -y --no-progress | Select-Object -Last 2
-          $clam = Get-ChildItem 'C:\Program Files\ClamAV*' -Directory | Select-Object -First 1 -ExpandProperty FullName
-          "$clam"
-          New-Item -ItemType Directory "$t\db" | Out-Null
-          Set-Content "$t\fc.conf" "DatabaseDirectory $t\db`nDatabaseMirror database.clamav.net" -Encoding ASCII
-          & "$clam\freshclam.exe" --config-file="$t\fc.conf" | Select-Object -Last 3
-          foreach ($h in $liste) { & "$clam\clamscan.exe" -r -i --heuristic-alerts=yes --alert-macros=yes --detect-pua=yes --database="$t\db" $h | Select-String 'FOUND|Infected' | ForEach-Object { "$($h.Substring(8)) | $_" } }
+          "Pakette exe: $(@(Get-ChildItem "$t\10-parmak-main" -Recurse -Filter *.exe).Count)"
+          foreach ($h in "$t\10-parmak-main.zip", "$t\tek.html", "$t\10-parmak-main") { $c = & $mp -Scan -ScanType 3 -File $h -DisableRemediation; "$LASTEXITCODE | $h | $(($c | Select-String 'Threat  |found') -join ' ')" }
+          Start-Process "$t\10-parmak-main\10 Parmak.cmd"; Start-Sleep 12
+          "Calisan: $(@(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'ag_yardimcisi' }).Count) yardimci, $(@(Get-Process msedge -ErrorAction SilentlyContinue).Count) Edge"
+          "Defender kaydi: $(@(Get-MpThreatDetection).Count)"
           exit 0
