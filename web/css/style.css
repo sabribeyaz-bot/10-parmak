@@ -61,7 +61,7 @@ body.dark #app { background: linear-gradient(135deg, #8b98ab 0%, #5b6a80 40%, #3
 .tb:hover .lbl, .tb:focus-visible .lbl { display: block; }
 .toolbar .tb:nth-child(1) { left: 5px; } .toolbar .tb:nth-child(2) { left: 61px; } .toolbar .tb:nth-child(3) { left: 118px; }
 .toolbar .tb:nth-child(4) { left: 174px; } .toolbar .tb:nth-child(5) { left: 231px; } .toolbar .tb:nth-child(6) { left: 287px; }
-.toolbar .tb:nth-child(7) { left: 343px; } .toolbar .tb:nth-child(8) { left: 400px; } .toolbar .tb:nth-child(9) { left: 456px; }
+.toolbar .tb:nth-child(7) { left: 343px; } .toolbar .tb:nth-child(8) { left: 400px; } .toolbar .tb:nth-child(9) { left: 456px; } .toolbar .tb:nth-child(10) { left: 512px; }
 
 /* ---------- kullanıcı seçimi ---------- */
 .users-body { position: absolute; left: 24px; top: 214px; width: 460px; }

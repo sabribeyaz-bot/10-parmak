@@ -7,7 +7,12 @@
   function scene() { S.use(K.ctx(), K.view1x(), K.calm()); }
   function G() { return K.cur(); }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
-  function tr(n) { return n > 58 ? function (s) { return s; } : function (s) { return K.low(s).replace(/[.,!?;:]/g, '').trim(); }; } // orta düzeye kadar küçük harf, noktalamasız
+  // Acemi seviyelerde metinden, o derse kadar öğretilmemiş büyük harf ve noktalama çıkarılır
+  function tr(n) {
+    if (n > 58) return function (s) { return s; };
+    var had = ''; for (var i = 1; i <= n; i++) had += K.lessonText(i); var caps = /[A-ZÇĞİÖŞÜ]/.test(had);
+    return function (s) { return (caps ? s : K.low(s)).replace(/[.,!?;:'"’-]/g, function (c) { return had.indexOf(c) >= 0 ? c : c === '-' ? ' ' : ''; }).replace(/ +/g, ' ').trim(); };
+  }
 
   // Üst üste gelen kelime etiketlerini yukarı kaydırarak ayırır. items: { w, n, tx, ty }
   function tags(items, cur, max, color) {
@@ -39,10 +44,10 @@
 
   K.add('zombi', {
     name: 'Zombi savunması', desc: 'Üç dalga zombi barikata yürüyor. Kelimelerini yazıp durdurun.', how: 'Her doğru harf bir atış. Koşan zombiler hızlı, iri zombilerin kelimesi uzundur. Hedef değiştirmek için Backspace.',
-    goal: function (n) { return Math.round(K.at(n, 12, 18, 24, 30)); }, goalText: function (v) { return 'Barikat yıkılmadan ' + v + ' zombi durdurun'; },
+    goal: function (n) { return K.countFor(n, 'zombi', K.at(n, 50, 65, 80, 90), 9, 45); }, goalText: function (v) { return 'Barikat yıkılmadan ' + v + ' zombi durdurun'; },
     make: function () {
-      var T = new K.Targets(), g0 = G(), goal = Math.round(K.by(12, 18, 24, 30)), list = K.buildWords(K.byInt(2, 3, 3, 4), K.byInt(4, 6, 8, 11)), next = K.bag(list), avg = K.avgLen(list), gap = avg * 60 / (K.rateOf(K.lv()) * 0.82);
-      var stay = K.by(27, 21, 18, 15), dead = [], done = 0, sent = 0, wait = 0, t = 0, kick = 0, note = 1.6, wave = 1, shakeT = 0, last = 0; S.reset();
+      var T = new K.Targets(), g0 = G(), goal = G().goal, list = K.buildWords(K.byInt(2, 3, 3, 4), K.byInt(4, 6, 8, 11)), next = K.dressed(list.concat(K.pairs(K.lv(), 18))), avg = K.avgLen(list), rate = K.rateOf(K.lv());
+      var stay = K.stayFor(K.lv(), K.gapFor(avg, rate)) * 1.02, dead = [], done = 0, sent = 0, wait = 0, t = 0, kick = 0, note = 1.6, wave = 1, shakeT = 0, last = 0; S.reset();
       function waveOf(k) { return Math.min(3, 1 + Math.floor(k / (goal / 3))); }
       return {
         lives: 5,
@@ -51,7 +56,7 @@
           var w = !g0.mixed && waveOf(sent); if (w && w > wave && !T.items.length) { wave = w; note = 1.8; wait = 1.6; } // yeni dalga, sahne boşalınca başlar
           if ((wait <= 0 || !T.items.length && note < 0.6) && T.items.length < 8 && (g0.mixed || sent < goal && waveOf(sent) === wave)) {
             var word = K.distinct(next, T.items);
-            if (word) { var kd = kindOf(word, avg); T.items.push({ w: word, n: 0, k: sent, kind: kd, look: sent, x: W + 26, y: lane(sent), hurt: 0, left: function () { return (this.x - WALL) / PACE[this.kind]; } }); sent++; wait = gap / K.ramp(done, goal); } else wait = 0.3;
+            if (word) { var kd = kindOf(word, avg); T.items.push({ w: word, n: 0, k: sent, kind: kd, look: sent, x: W + 26, y: lane(sent), hurt: 0, left: function () { return (this.x - WALL) / PACE[this.kind]; } }); sent++; wait = K.gapFor(word.length, rate) * 1.05 / K.ramp(done, goal); } else wait = 0.3;
           }
           var v = (W - WALL) / stay * K.ramp(done, goal);
           T.items.slice().forEach(function (z) {
@@ -59,9 +64,9 @@
             if (z.x <= WALL && G().state === 'run') { T.drop(z); if (!g0.mixed) sent--; kill(z, dead); shakeT = 0.3; S.rocks(WALL - 20, z.y - 30, 10, '#94683a', 26); SND.thud(1); K.loseLife(WALL, z.y - 50); }
           });
         },
-        space: false,
+        space: true,
         key: function (ch) {
-          var before = T.cur, z; T.key(ch, function (it) { z = it; done++; kill(it, dead); SND.pop(); K.addScore(Math.round(it.w.length * 10 * (it.kind === 1 ? 1.5 : 1) * K.comboMult()), it.x, it.y - 70); });
+          if (ch === ' ' && !T.cur) return; var before = T.cur, z; T.key(ch, function (it) { z = it; done++; kill(it, dead); SND.pop(); K.addScore(Math.round(it.w.length * 10 * (it.kind === 1 ? 1.5 : 1) * K.comboMult()), it.x, it.y - 70); });
           var hit = z || T.cur; if (hit && (hit !== before || hit.n)) { hit.hurt = 0.14; kick = 1; this.aim = hit; shoot(this.tip || [120, 180], hit, !!z); }
           K.winIf(done, goal);
         },
@@ -84,15 +89,15 @@
   }
   K.add('uzay', {
     name: 'Uzay savunması', desc: 'Göktaşlarını Dünya’ya çarpmadan vurun, sonunda dev ana gemiyi yenin.', how: 'Göktaşının kelimesini yazın. Ana gemi gelince uzun cümlesini yazın, ateş etmesine fırsat vermeyin.',
-    goal: function (n) { return Math.round(K.at(n, 10, 15, 20, 25)); }, goalText: function (v) { return v + ' göktaşı vurun, sonra ana gemiyi yok edin'; },
+    goal: function (n) { return K.countFor(n, 'uzay', K.at(n, 35, 45, 55, 65), 7, 36); }, goalText: function (v) { return v + ' göktaşı vurun, sonra ana gemiyi yok edin'; },
     make: function () {
-      var T = new K.Targets(), g0 = G(), n = K.lv(), goal = Math.round(K.by(10, 15, 20, 25)), list = K.buildWords(K.byInt(2, 3, 3, 4), K.byInt(4, 7, 9, 12)), next = K.bag(list), rate = K.rateOf(n), gap = K.avgLen(list) * 60 / (rate * 0.85);
+      var T = new K.Targets(), g0 = G(), n = K.lv(), goal = G().goal, list = K.buildWords(K.byInt(2, 3, 3, 4), K.byInt(4, 7, 9, 12)), next = K.dressed(list.concat(K.pairs(n, 16))), rate = K.rateOf(n), v0 = 270 / (K.stayFor(n, K.gapFor(K.avgLen(list), rate)) * 1.05);
       var done = 0, wait = 0, t = 0, k = 0, aim = 0, want = 0, boss = null, note = 0, shield = 0, SX = W / 2, SY = 226; S.reset();
       function turn(x, y) { want = clamp(Math.atan2(x - SX, SY - y), -1.35, 1.35); }
       function boom(x, y, r, col) { S.ring(x, y, r * 3.2, col || '#ffb35c'); S.sparks(x, y, 26, '#ffd08a', 230); S.smoke(x, y, 7, '120,105,95', r * 0.9, 0.5); S.rocks(x, y, 12, '#8d7a68', r); }
       function hurt(x, y) { shield = 1; boom(x, y, 26, '#7dd3fc'); SND.thud(1); K.loseLife(x, y - 24); }
       var game = {
-        lives: 5, space: false,
+        lives: 5, space: true,
         update: function (dt) {
           t += dt; wait -= dt; note -= dt; shield = Math.max(0, shield - dt * 1.6); aim += (want - aim) * Math.min(1, dt * 14); S.step(dt);
           if (boss) {
@@ -104,12 +109,12 @@
           if ((wait <= 0 || !T.items.length) && T.items.length < 8 && (g0.mixed || done + T.items.length < goal)) {
             var w = K.distinct(next, T.items), r = w ? 17 + Math.min(10, w.length) * 1.7 : 0, x = 0, ok = false;
             for (var i = 0; i < 12 && w && !ok; i++) { x = rnd(60, W - 60); ok = !T.items.some(function (o) { return o.y < 50 && Math.abs(o.x - x) < o.r + r + 46; }); }
-            if (ok) { T.items.push({ w: w, n: 0, x: x, y: -r, r: r, look: k % 6, rot: rnd(0, 6), vr: rnd(-0.7, 0.7), dx: (SX - x) * rnd(0, 0.16), left: function () { return 252 - this.y; } }); k++; wait = gap / K.ramp(done, goal); } else wait = 0.25;
+            if (ok) { T.items.push({ w: w, n: 0, x: x, y: -r, r: r, look: k % 6, rot: rnd(0, 6), vr: rnd(-0.7, 0.7), dx: (SX - x) * rnd(0, 0.16), left: function () { return 252 - this.y; } }); k++; wait = K.gapFor(w.length, rate) / K.ramp(done, goal); } else wait = 0.25;
           }
-          var v = K.by(11, 16, 20, 26) * K.ramp(done, goal) * (g0.mixed ? 1.15 : 1);
+          var v = v0 * K.ramp(done, goal) * (g0.mixed ? 1.15 : 1);
           T.items.slice().forEach(function (o) { o.y += v * dt; o.x += o.dx * v / 270 * dt; o.rot += o.vr * dt; if (o.y > 252 && G().state === 'run') { T.drop(o); hurt(o.x, 250); } });
           if (!g0.mixed && done >= goal && !T.items.length && G().state === 'run') {
-            var s = sentenceFor(n, K.byInt(22, 42, 58, 76)); boss = { x: SX, y: -90, st: new K.Stream(0, 0, s), charge: -0.35, every: s.length * 60 / rate * 0.52, shake: 0, dead: 0 }; game.space = true; note = 2; turn(SX, 60); SND.crash(0.6);
+            var s = sentenceFor(n, K.byInt(22, 42, 58, 76)); boss = { x: SX, y: -90, st: new K.Stream(0, 0, s), charge: -0.35, every: s.length * 60 / rate * 0.56, shake: 0, dead: 0 }; note = 2; turn(SX, 60); SND.crash(0.6);
           }
         },
         key: function (ch) {
@@ -120,7 +125,7 @@
             if (st.i >= st.s.length) { boss.dead = 1.5; K.addScore(300, boss.x, boss.y + 50); SND.crash(1); }
             return;
           }
-          var hit; T.key(ch, function (o) { hit = o; done++; boom(o.x, o.y, o.r); SND.pop(); K.addScore(Math.round(o.w.length * 10 * K.comboMult()), o.x, o.y - 10); });
+          if (ch === ' ' && !T.cur) return; var hit; T.key(ch, function (o) { hit = o; done++; boom(o.x, o.y, o.r); SND.pop(); K.addScore(Math.round(o.w.length * 10 * K.comboMult()), o.x, o.y - 10); });
           var o = hit || T.cur; if (o && !(G().combo === 0 && !o.n)) { turn(o.x, o.y); S.beam(SX + Math.sin(want) * 28, SY - Math.cos(want) * 28, o.x, o.y, '90,220,255', hit ? 0.16 : 0.09); S.sparks(o.x, o.y, 5, '#bff1ff', 90); }
         },
         back: function () { if (!boss) T.back(); }, hint: function () { return boss ? (boss.dead ? null : boss.st.s[boss.st.i]) : T.hint(); }, typed: function () { return boss ? boss.st.typed() : T.typed(); },
@@ -137,13 +142,16 @@
   });
 
   // ------------------------------------------------------------------ Acil servis
-  function caseList(n) { // yazılabilen vakalar; ders harfleriyle yeterince yoksa dersin kelimeleri kayıt kodu olarak gelir
-    var all = window.TIP.vakalar; if (K.wholeSet()) return all;
-    var known = {}; K.levelLetters(n).forEach(function (c) { known[c] = 1; }); var a = all.filter(function (v) { return v[1].split('').every(function (c) { return c === ' ' || known[c]; }); });
-    return a.length >= 12 ? a : a.concat(K.lessonWords(n, 10).map(function (w) { return ['Yeni hasta kaydı: kodu yazın', w, 'Kayıt']; }));
+  // Vakalar: [yakınma, yazılacak terim, tür, asıl kayıt]. Orta düzeyden itibaren terim büyük harfle başlar.
+  // "Dersin harf ve kelimeleri" seçiliyken hastaların yarısı dersin kendi kelime ve cümle parçalarıyla gelir.
+  function caseList(n) {
+    var all = window.TIP.vakalar.map(function (v) { return [v[0], n > 58 ? v[1][0].toLocaleUpperCase('tr') + v[1].slice(1) + (n > 80 ? '.' : '') : v[1], v[2], v]; }); if (K.wholeSet()) return all;
+    var known = {}; K.levelLetters(n).forEach(function (c) { known[c] = 1; }); var a = K.shuffle(all.filter(function (v) { return v[3][1].split('').every(function (c) { return c === ' ' || known[c]; }); }));
+    var own = (n > 58 ? K.phrases(n, n > 80 ? 24 : 18) : K.buildWords(2, 14)).filter(function (w) { return w.length <= 26 && w.indexOf('_') < 0; }).map(function (w) { return ['Hasta dosyasına şu notu yazın', w, 'Not']; });
+    return K.shuffle(own).slice(0, 16).concat(a.slice(0, 16));
   }
   function maskFor(w, share) { var a = {}; if (share > 0) w.split('').forEach(function (ch, i) { if (i && ch !== ' ' && w[i - 1] !== ' ' && Math.random() < share) a[i] = 1; }); return a; }
-  function stayOf(w, n, crowd) { return (9 + w.length * 60 / K.rateOf(n) * 2.1) * (crowd || 1); }
+  function stayOf(w, rate) { return 9 + w.length * 60 / rate * 2.1; }
   function drawBays(bays, bw, cur, t, w) {
     S.ward(bays.length, bw, w);
     bays.forEach(function (b, i) {
@@ -164,9 +172,9 @@
 
   K.add('acil', {
     name: 'Acil servis', desc: 'Hastaların süresi dolmadan tanı, tedavi ya da tetkik terimini yazın.', how: 'Kartta yakınma, altında yazılacak terim var. Orta düzeyden itibaren bazı harfler gizlidir. Yazma oyunudur, tanı kılavuzu değildir.',
-    goal: function (n) { return Math.round(K.at(n, 6, 10, 13, 16)); }, goalText: function (v, n) { return v + ' hastayı süresi dolmadan tedavi edin' + (n > 58 ? ', gizli harfleri siz tamamlayın' : ''); },
+    goal: function (n) { return K.countFor(n, 'acil', K.at(n, 45, 60, 75, 90), 6, 24, n <= 20 ? 4 : 11); }, goalText: function (v, n) { return v + ' hastayı süresi dolmadan tedavi edin' + (n > 58 ? ', gizli harfleri siz tamamlayın' : ''); },
     make: function () {
-      var T = new K.Targets(), n = K.lv(), goal = Math.round(K.by(6, 10, 13, 16)), next = K.bag(caseList(n)), bays = [null, null, null, null], done = 0, t = 0, wait = 0, k = 0, share = n > 58 ? K.by(0, 0.2, 0.4, 0.6) : 0; S.reset();
+      var T = new K.Targets(), n = K.lv(), goal = G().goal, rate = K.rateOf(n), tight = K.by(1, 0.92, 0.85, 0.78), next = K.bag(caseList(n)), bays = [null, null, null, null], done = 0, t = 0, wait = 0, k = 0, share = n > 58 ? K.by(0, 0.15, 0.3, 0.42) : 0; S.reset();
       return {
         lives: 5, space: true,
         update: function (dt) {
@@ -180,7 +188,7 @@
           var free = bays.map(function (b, i) { return b ? -1 : i; }).filter(function (i) { return i >= 0; });
           if ((wait <= 0 || !T.items.length) && free.length && T.items.length + done < goal) {
             var v; for (var i = 0; i < 12; i++) { v = next(); if (!T.items.some(function (x) { return x.w[0] === v[1][0]; })) break; v = null; }
-            if (v) { var stay = stayOf(v[1], n), slot = pick(free); bays[slot] = { w: v[1], txt: v[0], tur: v[2], n: 0, look: k * 5 + 1, ent: 0, stay: stay, time: stay, left01: 1, slot: slot, mask: maskFor(v[1], share), left: function () { return this.time; } }; T.items.push(bays[slot]); k++; wait = k < 2 ? 0.8 : 2.2 + v[1].length * 60 / K.rateOf(n); } else wait = 0.4;
+            if (v) { var stay = stayOf(v[1], rate) * tight, slot = pick(free); bays[slot] = { w: v[1], txt: v[0], tur: v[2], n: 0, look: k * 5 + 1, ent: 0, stay: stay, time: stay, left01: 1, slot: slot, mask: maskFor(v[1], v[3] ? share : 0), left: function () { return this.time; } }; T.items.push(bays[slot]); k++; wait = k < 2 ? 0.8 : (1 + K.gapFor(v[1].length, rate)) / K.ramp(done, goal); } else wait = 0.4;
           }
         },
         key: function (ch) {
@@ -205,9 +213,9 @@
   function tankText(h) { var f = 0, p = 0; STOCK.forEach(function (s) { if (s[0] <= h) { if (S.FISH[s[1]]) f += s[2]; else p++; } }); var q = nextStock(h); return f + ' canlı, ' + p + ' bitki türü' + (q ? '. Sıradaki: ' + q[3] + ', ' + (q[0] - h) + ' harf sonra' : '. Akvaryumunuz tamamlandı!'); }
   K.add('akvaryum', {
     name: 'Akvaryum', desc: 'Yazdıkça bitkiler büyür, yeni balıklar gelir. Akvaryumunuz saklanır.', how: 'Her kelime balıklara yem olur. Yazdığınız doğru harfler birikir ve akvaryumunuz her gün biraz daha zenginleşir.',
-    goal: function (n) { return Math.round(K.rateOf(n) * 1.5 * 0.8 / 5) * 5; }, goalText: function (v) { return '90 saniyede ' + v + ' harf yazıp balıkları besleyin'; },
+    goal: function (n) { return Math.round(K.rateOf(n, 'akvaryum') * 1.5 * 0.85 / 5) * 5; }, goalText: function (v) { return '90 saniyede ' + v + ' harf yazıp balıkları besleyin'; },
     make: function () {
-      var g0 = G(), st = new K.Stream(K.byInt(2, 3, 3, 3), K.byInt(4, 7, 9, 13)), goal = Math.round(K.rateOf(K.lv()) * 1.5 * 0.8 / 5) * 5, fish = [], food = [], t = 0, note = null, start = letters(); S.reset();
+      var g0 = G(), st = new K.Stream(K.byInt(2, 3, 3, 3), K.byInt(4, 7, 9, 13)), goal = G().goal, fish = [], food = [], t = 0, note = null, start = letters(); S.reset();
       function addFish(kind) { var low = kind === 'corydoras' || kind === 'karides', y0 = low ? 250 : kind === 'melek' || kind === 'diskus' ? 110 : 76, y1 = low ? 256 : 232; fish.push({ kind: kind, x: rnd(60, W - 60), y: rnd(y0, y1), vx: 0, vy: 0, gx: rnd(40, W - 40), gy: rnd(y0, y1), y0: y0, y1: y1, d: Math.random() < 0.5 ? 1 : -1, look: fish.length, k: kind === 'karides' ? 1.15 : rnd(1.2, 1.5), sp: kind === 'karides' ? 9 : kind === 'melek' || kind === 'diskus' ? 17 : rnd(24, 36), ph: rnd(0, 9), fed: 0 }); }
       STOCK.forEach(function (s) { if (s[0] <= start && S.FISH[s[1]]) for (var i = 0; i < s[2]; i++) addFish(s[1]); });
       return {
@@ -248,7 +256,7 @@
   var PXC = 40; // bir harfte alınan yol (piksel)
   K.add('kosu', {
     name: 'Park koşusu', desc: 'Akşam parkında 3 km koşu, 4 km yürüyüş. Yazdıkça ilerler, engelleri aşarsınız.', how: 'Sarı kelimeler engeldir: hatasız yazarsanız üstünden atlarsınız, takılırsanız 2 saniye kaybedersiniz.',
-    goal: function (n) { return K.rateOf(n); }, goalText: function (v) { return '3 km koşuyu ve 4 km yürüyüşü en az ' + v + ' kar/dk tempoyla bitirin'; },
+    goal: function (n) { return K.rateOf(n, 'kosu'); }, goalText: function (v) { return '3 km koşuyu ve 4 km yürüyüşü en az ' + v + ' kar/dk tempoyla bitirin'; },
     make: function () {
       var n = K.lv(), rate = K.rateOf(n), st = new K.Stream(0, 0, K.streamText(n, Math.round(rate * 2))), C = st.s.length, obs = [], pos = 0, v = 0, ph = 0, t = 0, air = 0, trip = 0, clean = 0, falls = 0, over = 0, RX = 250; S.reset();
       var at0 = 0; st.s.split(' ').forEach(function (w, i) { var run = at0 / C < 3 / 7, every = run ? 4 : 7; if (i && i % every === every - 1 && w.length > 1 && at0 + w.length < C) obs.push({ a: at0, b: at0 + w.length, kind: (i * 3 + n) % 4, bad: false, done: false }); at0 += w.length + 1; });
@@ -286,13 +294,18 @@
     name: 'Film repliği', desc: 'Ünlü replikler eksik harflerle perdede. Tamamlayıp yazın, filmi öğrenin.', how: 'Altı çizili yerlerdeki harfleri siz bulun. İki kez yanılırsanız harf açılır. Repliklerde bütün harfler geçer.', note: 'Repliklerde bütün harfler geçer, seviye arttıkça eksik harf çoğalır',
     goal: function (n) { return Math.round(K.at(n, 3, 4, 5, 6)); }, goalText: function (v, n) { return v + ' repliği eksik harfleriyle birlikte süre bitmeden yazın'; },
     make: function () {
-      var n = K.lv(), fix = tr(n), count = Math.round(K.by(3, 4, 5, 6)), share = K.by(0.15, 0.3, 0.42, 0.58), maxLen = K.by(28, 44, 60, 70), pool = window.REPLIKLER.filter(function (q) { return q[0].length <= maxLen; });
-      var list = K.shuffle(pool.filter(function (q) { return seenQ.indexOf(q[0]) < 0; })); if (list.length < count) list = K.shuffle(pool); list = list.slice(0, count); seenQ = seenQ.concat(list.map(function (q) { return q[0]; })).slice(-24);
+      var n = K.lv(), fix = tr(n), count = Math.round(K.by(3, 4, 5, 6)), share = K.by(0.12, 0.25, 0.34, 0.45), maxLen = K.by(28, 44, 60, 70), pool = window.REPLIKLER.filter(function (q) { return q[0].length <= maxLen; });
+      var list = K.shuffle(pool.filter(function (q) { return seenQ.indexOf(q[0]) < 0; })); if (list.length < count) list = K.shuffle(pool);
+      if (n <= 58 && !K.wholeSet()) { // önce öğrenilen harfleri en çok kullanan replikler
+        var known = K.levelLetters(n), far = function (q) { var a = K.low(q[0]).replace(/[^a-zçğıöşü]/g, '').split(''); return a.filter(function (c) { return known.indexOf(c) < 0; }).length / a.length; };
+        list = K.shuffle(list.map(function (q) { return { q: q, f: far(q) }; }).sort(function (a, b) { return a.f - b.f; }).slice(0, Math.max(count, 8)).map(function (o) { return o.q; }));
+      }
+      list = list.slice(0, count); seenQ = seenQ.concat(list.map(function (q) { return q[0]; })).slice(-24);
       var texts = list.map(function (q) { return fix(q[0]); }), at = 0, st, t = 0, end = 0, enter = 0, lastT = 0, filled = 0, gaps = 0, total = texts.reduce(function (a, s) { return a + s.length; }, 0);
       function load() { var s = texts[at], g = {}, a = K.shuffle(s.split('').map(function (c, i) { return i; }).filter(function (i) { return /[a-zçğıöşü]/i.test(s[i]); })); a.slice(0, Math.max(1, Math.round(a.length * share))).forEach(function (i) { g[i] = 1; }); st = { s: s, i: 0, gap: g, wrong: false, miss: 0 }; enter = 0; lastT = 0; }
       load();
       return {
-        limit: Math.round(total * 60 / (K.rateOf(n) * 0.72) + count * 6), space: true, won: function () { return at >= count; }, extra: function () { return filled >= gaps * 0.8; }, extraText: 'eksik harflerin %80’ini ilk seferde bilmek', rows: function () { return [['Eksik harf', filled + ' / ' + gaps + ' ilk seferde bilindi'], ['Filmler', list.slice(0, Math.max(1, at)).map(function (q) { return '<span class="chip">' + APP.esc(q[1]) + '</span>'; }).join(' ')]]; },
+        limit: Math.round(total * 60 / (K.rateOf(n) * 0.85) + count * 5 + total * 0.8 * share * K.at(n, 2.4, 2.1, 1.9, 1.7)), space: true, won: function () { return at >= count; }, extra: function () { return filled >= gaps * 0.8; }, extraText: 'eksik harflerin %80’ini ilk seferde bilmek', rows: function () { return [['Eksik harf', filled + ' / ' + gaps + ' ilk seferde bilindi'], ['Filmler', list.slice(0, Math.max(1, at)).map(function (q) { return '<span class="chip">' + APP.esc(q[1]) + '</span>'; }).join(' ')]]; },
         update: function (dt) { t += dt; enter = Math.min(1, enter + dt * 2); if (end) { G().t -= dt; if ((end -= dt) <= 0) { end = 0; at++; if (at >= count) { K.addScore(Math.round((G().limit - G().t) * 5)); G().win = true; K.endGame(); } else load(); } } },
         key: function (ch) {
           if (end) return; var exp = st.s[st.i], now = performance.now(), dt = lastT ? now - lastT : 0, gap = st.gap[st.i]; lastT = now;
@@ -330,12 +343,12 @@
   }
   K.add('dedektif', {
     name: 'Dedektif', desc: 'Yazdıkça ipuçları açılır. Fotoğraflara bakın, suçluyu siz bulun.', how: 'Önce dosyayı yazın. İpuçları bitince suçlunun adını yazın. Yanlış suçlama 15 saniye götürür, ikincisinde dosya kapanır.', note: 'Tutanaklarda bütün harfler geçer, seviye arttıkça şüpheli çoğalır',
-    goal: function (n) { return K.rateOf(n); }, goalText: function (v, n) { return 'İpuçlarını yazıp süre bitmeden suçluyu bulun' + (n > 58 ? ', şüphelileri kendiniz eleyin' : ''); },
+    goal: function (n) { return K.rateOf(n, 'dedektif'); }, goalText: function (v, n) { return 'İpuçlarını yazıp süre bitmeden suçluyu bulun' + (n > 58 ? ', şüphelileri kendiniz eleyin' : ''); },
     make: function () {
       var n = K.lv(), fix = tr(n), D = makeCase(n <= 20 ? 4 : n <= 58 ? 5 : 6), olay = pick(OLAY), texts = [olay[1]].concat(D.clues.map(function (c) { return c.s; })).map(fix), at = 0, st = new K.Stream(0, 0, texts[0]), t = 0, out = {}, wrong = 0, sel = -1, ty = 0, over = 0, names = D.all.map(function (s) { return fix(s.ad); }), total = texts.join('').length;
       function asking() { return at >= texts.length; }
       return {
-        space: true, limit: Math.round(total * 60 / (K.rateOf(n) * 0.75) + 30), won: function () { return over > 0; }, extra: function () { return !wrong; }, extraText: 'suçluyu ilk seferde bulmak', rows: function () { return [['Dosya', APP.esc(olay[0]) + ': suçlu <b>' + APP.esc(D.all[D.c].ad) + '</b>']]; },
+        space: true, limit: Math.round(total * 60 / (K.rateOf(n) * 0.82) + K.at(n, 30, 26, 24, 22)), won: function () { return over > 0; }, extra: function () { return !wrong; }, extraText: 'suçluyu ilk seferde bulmak', rows: function () { return [['Dosya', APP.esc(olay[0]) + ': suçlu <b>' + APP.esc(D.all[D.c].ad) + '</b>']]; },
         update: function (dt) { t += dt; if (over) { G().t -= dt; if ((over -= dt) <= 0) { over = 0.01; G().win = true; K.endGame(); } } },
         key: function (ch) {
           if (over) return;
@@ -376,7 +389,7 @@
     zombi: {
       coop: true, what: 'zombi', counts: { 120: 24, 240: 40, 420: 60 },
       list: function (n, count, players) {
-        K.setLv(n); var list = K.buildWords(K.byInt(2, 3, 3, 4), K.byInt(4, 6, 8, 11)), next = K.bag(list), avg = K.avgLen(list), gap = Math.max(0.55, avg * 60 / (K.rateOf(n) * 0.8) / players), stay = K.by(26, 20, 17, 14), out = [], t = 0;
+        K.setLv(n); var list = K.buildWords(K.byInt(2, 3, 3, 4), K.byInt(4, 6, 8, 11)), next = K.dressed(list), avg = K.avgLen(list), gap = Math.max(0.55, avg * 60 / (K.netRate(n) * 0.8) / players), stay = K.by(26, 20, 17, 14), out = [], t = 0;
         for (var i = 0; i < 4000 && out.length < count; i++) { var on = out.filter(function (o) { return t - o.t < stay; }), w = on.length < 11 && K.distinct(next, on); if (!w) { t += 0.3; continue; } out.push({ w: w, t: t, k: kindOf(w, avg) }); t += out.length % Math.round(count / 3) ? gap / K.at(clamp(out.length, 1, 58), 0.9, 1.2, 1.2, 1.2) : 4; }
         return [Math.round(stay * 10)].concat(out.map(function (o) { return o.w + ' ' + Math.round(o.t * 10) + ' ' + o.k; })).join('\n');
       },
@@ -396,14 +409,14 @@
     acil: {
       what: 'hasta', counts: { 120: 12, 240: 20, 420: 32 }, space: true,
       list: function (n, count, players) {
-        K.setLv(n); var cases = caseList(n), all = window.TIP.vakalar, next = K.bag(cases), out = [], t = 0, busy = [0, 0, 0, 0], crowd = 1;
+        K.setLv(n); var cases = caseList(n), all = window.TIP.vakalar, next = K.bag(cases), out = [], t = 0, busy = [0, 0, 0, 0], rate = K.netRate(n);
         for (var i = 0; i < 6000 && out.length < count; i++) {
           var free = busy.map(function (b, j) { return b <= t ? j : -1; }).filter(function (j) { return j >= 0; }), on = out.filter(function (o) { return t - o.t < o.stay; }), v = free.length && next(); if (!v || on.some(function (o) { return o.w[0] === v[1][0]; })) { t += 0.3; continue; }
-          var s = pick(free), stay = stayOf(v[1], n, crowd); busy[s] = t + stay + 1.4; out.push({ w: v[1], t: t, stay: stay, x: s + 4 * (all.indexOf(v) + 1) }); t += out.length < 3 ? 0.8 : (2.6 + v[1].length * 60 / K.rateOf(n)) / players;
+          var s = pick(free), stay = stayOf(v[1], rate); busy[s] = t + stay + 1.4; out.push({ w: v[1], t: t, stay: stay, x: s + 4 * (all.indexOf(v[3]) + 1) }); t += out.length < 3 ? 0.8 : (2.6 + v[1].length * 60 / rate) / players;
         }
         return [n].concat(out.map(function (o) { return o.w.replace(/ /g, '_') + ' ' + Math.round(o.t * 10) + ' ' + o.x; })).join('\n');
       },
-      init: function (it, n) { var v = window.TIP.vakalar[Math.floor(it.x / 4) - 1] || ['Yeni hasta kaydı: kodu yazın', it.w, 'Kayıt']; it.slot = it.x % 4; it.txt = v[0]; it.tur = v[2]; it.look = it.k * 5 + 1; it.stay = stayOf(it.w, n) * 1000; it.mask = maskFor(it.w, n > 58 ? K.at(n, 0, 0.2, 0.4, 0.6) : 0); },
+      init: function (it, n) { var v = window.TIP.vakalar[Math.floor(it.x / 4) - 1] || ['Hasta dosyasına şu notu yazın', it.w, 'Not']; it.slot = it.x % 4; it.txt = v[0]; it.tur = v[2]; it.look = it.k * 5 + 1; it.stay = stayOf(it.w, K.netRate(n)) * 1000; it.mask = maskFor(it.w, n > 58 ? K.at(n, 0, 0.2, 0.4, 0.6) : 0); },
       place: function (it, age) { it.left01 = 1 - age / it.stay; it.ent = Math.min(1, age / 550); if (it.left01 < 0.3) it.mask = {}; },
       mid: function (it) { return [it.slot * NW / 4 + NW / 8, 130]; },
       start: function () { S.reset(); this.gone = []; this.t = 0; },

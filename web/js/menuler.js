@@ -146,10 +146,12 @@
   function renderUsers() {
     var db = APP.db(), list = $('#user-list');
     if (!db.users.length) {
-      list.innerHTML = '<p class="hint">Henüz kullanıcı yok. Eklemek için yeşil + düğmesine basın ya da <button class="link" id="first-user">buraya tıklayın</button>.</p>';
-      $('#first-user').addEventListener('click', addUserDialog);
+      list.innerHTML = APP.KAYIT && APP.KAYIT.searching() ? '<p class="hint">Kayıtlı kullanıcılar aranıyor…</p>' : '<p class="hint">Henüz kullanıcı yok. Eklemek için yeşil + düğmesine basın ya da <button class="link" id="first-user">buraya tıklayın</button>.</p><p class="hint">Daha önce eklediğiniz kullanıcılar görünmüyorsa programı başka bir tarayıcıda açmış olabilirsiniz. <button class="link" id="first-load">Yedekten yükleyin</button> ya da programı eski tarayıcınızda açın.</p>';
+      var add = $('#first-user'), up = $('#first-load'); if (add) add.addEventListener('click', addUserDialog); if (up) up.addEventListener('click', backupDialog);
     } else {
-      list.innerHTML = db.users.map(function (u) {
+      // En son kullanan en üstte
+      var seen = function (u) { return Math.max(u.lastLogin || 0, u.lastActive || 0, u.created || 0); };
+      list.innerHTML = db.users.slice().sort(function (a, b) { return seen(b) - seen(a); }).map(function (u) {
         var passed = Object.keys(u.progress).filter(function (k) { return u.progress[k].passed; }).length;
         return '<button class="user-btn' + (deleting ? ' deleting' : '') + '" data-id="' + esc(u.id) + '"><span>' + (u.pin ? '🔒 ' : '') + esc(u.name) +
           '</span><small>' + (u.layout === 'f' ? 'F' : 'Q') + ' klavye • ' + passed + ' ders geçildi' + (u.lastActive ? ' • ' + APP.fmtDate(u.lastActive) : '') + '</small></button>';
@@ -169,7 +171,7 @@
   function userClicked(id) {
     var u = findUser(id); if (!u) return;
     if (deleting) { deleteUser(u); return; }
-    var go = function () { APP.db().activeUserId = u.id; u.lastActive = u.lastActive || Date.now(); APP.save(); APP.enterMain(); };
+    var go = function () { APP.db().activeUserId = u.id; u.lastActive = u.lastActive || Date.now(); u.lastLogin = Date.now(); APP.save(); APP.enterMain(); };
     if (u.pin) pinBox('Giriş: ' + u.name, '<b>' + esc(u.name) + '</b> kullanıcısının şifresini girin.', function (v) { return checkUserPin(u, v); }).then(function (ok) { if (ok) go(); });
     else go();
   }
@@ -178,7 +180,7 @@
       confirmBox('<b style="color:#c00">Dikkat!</b> <b>' + esc(u.name) + '</b> kullanıcısı ve bu kullanıcıya ait tüm tercihler ve istatistik bilgileri silinecek. Bu işlem geri alınamaz.<br><br>İsterseniz önce <b>Yedek</b> düğmesiyle yedek alın.', '⚠️', 'Kullanıcı sil', 'Sil').then(function (ok) {
         if (!ok) return;
         var db = APP.db();
-        db.users = db.users.filter(function (x) { return x.id !== u.id; });
+        db.users = db.users.filter(function (x) { return x.id !== u.id; }); db.gone[u.id] = Date.now();
         if (db.activeUserId === u.id) db.activeUserId = null;
         APP.save(); deleting = false; renderUsers(); APP.toast(u.name + ' silindi.');
       });
@@ -963,7 +965,7 @@
       '<h4>Hız ve puanlar</h4><ul><li><b>Brüt hız:</b> dakikada yazılan karakter (Enter dahil).</li><li><b>Net hız:</b> dakikada doğru yazılan karakter.</li><li><b>Doğruluk:</b> hatasız vuruşların tüm vuruşlara oranı.</li><li><b>Başarı indeksi (0–100):</b> doğruluk × (net hız ÷ hedef hız); hedefe ulaşınca doğruluk oranına eşit olur.</li><li>Gösterge, ilk 3 saniyeden sonra ortalama net hızı gösterir; 10 saniyeden sonra altında son 10 saniyenin anlık hızı yazar.</li></ul>' +
       '<h4>Ders geçme</h4><p>Bir dersi geçmek için dersi sonuna kadar yazıp doğruluk ve net hız barajını aşmalısınız (varsayılan %90 doğruluk; Acemi 60, Orta 100, İleri 120 net kar/dk). Ders kilidi açıksa bir ders geçilmeden sonrakine geçilemez. Baraj ve kilit Tercihler’den değiştirilebilir.</p>' +
       '<h4>Kısayollar</h4><ul><li><b>Enter:</b> başlat / sonraki satır</li><li><b>Esc:</b> duraklat / devam et (pencereden çıkınca otomatik duraklar)</li><li><b>Yapıştırma</b> yazma alanında kapalıdır.</li></ul>' +
-      '<h4>Diğer bölümler</h4><ul><li><b>Piyano, çalışma modu:</b> şarkıyı %50’ye kadar yavaşlatın, bir bölümü seçip tekrar tekrar çalın. En çok zorlandığınız bölüm işaretlenir.</li><li><b>Ağda piyano:</b> aynı ağdaki arkadaşınızla düello yapın ya da biriniz ezgiyi, diğeriniz eşliği çalın.</li><li><b>Hız testi:</b> 1, 3 veya 5 dakikalık süreli test.</li><li><b>Serbest metin:</b> kendi metninizi yazarak çalışın; zayıf tuşlarınıza özel alıştırma oluşturun.</li><li><b>İstatistikler:</b> özet, gelişim grafiği, geçmiş tablosu, hata ısı haritası; Excel (CSV) ve yazdırma.</li><li><b>Oyunlar:</b> on üç oyun ve Karışık oyun. Zombi ve uzay savunmasında kelimeleri yazıp gelenleri durdurur, Acil servis’te hastanın tanı ya da tedavi terimini yazar, Film repliği’nde eksik harfleri bulur, Dedektif’te ipuçlarından suçluyu seçersiniz. Akvaryumunuz yazdıkça büyür ve saklanır. Duvar yık oyununda kelimeleri yazarak duvarınızı bilgisayardan önce yıkarsınız. Her oyunda 99 seviye vardır: acemi 1-58, orta 59-80, ileri 81-99. Her seviye aynı numaralı dersin harf ve kelimelerini kullanır, seviye yükseldikçe oyun hızlanır. İstediğiniz seviyeyi seçebilirsiniz. Esc duraklatır, Backspace seçili kelimeyi bırakır.</li><li><b>Piyano:</b> seçtiğiniz şarkı her zaman kendi ritminde çalar. Hedef hızda yazdığınız sürece müzik kesilmez, yavaşlarsanız sizi bekler. Metin bulunduğunuz dersten gelir. “Nota tuşları” seçeneğinde klavye gerçek piyano gibi çalışır; “Serbest çal” ile dilediğinizi çalarsınız. “Kendi şarkını ekle” ile bilgisayarınızdaki bir MIDI dosyasını (.mid) listeye katarsınız; şarkı yalnızca bu bilgisayarda kalır ve yedeklere girmez.</li><li><b>Tıp terimleri:</b> Oyunlar sayfasının altındaki “Kelimeler” seçeneğiyle bütün oyunlar tıp terimleriyle oynanır.</li><li><b>Günlük görev:</b> her gün zayıf tuşlarınıza göre beş dakikalık karışık tur. Üst üste oynadığınız günler serinizi uzatır.</li><li><b>Turnuva:</b> ağdaki 2-4 kişi beş oyunu arka arkaya oynar. Her oyunda birinci 10, ikinci 6, üçüncü 4, dördüncü 2 puan alır; toplamı en yüksek olan şampiyondur.</li><li><b>Ağda oyna:</b> aynı ağdaki 2-4 bilgisayar araba yarışı, duvar yık, düşen kelimeler, balon patlat ya da acil servis oynar; zombi savunmasında ise barikatı birlikte korur. Düşen kelimelerde ve balonlarda herkes aynı şeyleri görür, önce yazan puanı alır. Bir kişi “Yarış kur” der, diğerleri listeden katılır. İlk seferde Windows’un izin sorusuna Evet deyin.</li><li><b>Öğretmen:</b> kullanıcı ekranındaki 🎓 düğmesi; tüm öğrencilerin özetini gösterir, öğrenci dosyalarını içe aktarır.</li><li><b>Yedek:</b> tüm verileri dosyaya kaydedin ya da geri yükleyin. Veriler yalnızca bu bilgisayardaki tarayıcıda saklanır; düzenli yedek almanızı öneririz.</li></ul>' +
+      '<h4>Diğer bölümler</h4><ul><li><b>Piyano, çalışma modu:</b> şarkıyı %50’ye kadar yavaşlatın, bir bölümü seçip tekrar tekrar çalın. En çok zorlandığınız bölüm işaretlenir.</li><li><b>Ağda piyano:</b> aynı ağdaki arkadaşınızla düello yapın ya da biriniz ezgiyi, diğeriniz eşliği çalın.</li><li><b>Hız testi:</b> 1, 3 veya 5 dakikalık süreli test.</li><li><b>Serbest metin:</b> kendi metninizi yazarak çalışın; zayıf tuşlarınıza özel alıştırma oluşturun.</li><li><b>İstatistikler:</b> özet, gelişim grafiği, geçmiş tablosu, hata ısı haritası; Excel (CSV) ve yazdırma.</li><li><b>Oyunlar:</b> on üç oyun ve Karışık oyun. Seviyeler derslerle aynıdır: 1–58 acemi, 59–80 orta, 81–99 ileri; seçtiğiniz seviyenin kelimeleri, büyük harfleri, noktalama işaretleri ve rakamları gelir. Tempo ölçülen yazma hızınıza göre ayarlanır, Kolay, Normal ya da Zor seçebilirsiniz. Zombi ve uzay savunmasında kelimeleri yazıp gelenleri durdurur, Acil servis’te hastanın tanı ya da tedavi terimini yazar, Film repliği’nde eksik harfleri bulur, Dedektif’te ipuçlarından suçluyu seçersiniz. Akvaryumunuz yazdıkça büyür ve saklanır. Duvar yık oyununda kelimeleri yazarak duvarınızı bilgisayardan önce yıkarsınız. Her oyunda 99 seviye vardır: acemi 1-58, orta 59-80, ileri 81-99. Her seviye aynı numaralı dersin harf ve kelimelerini kullanır, seviye yükseldikçe oyun hızlanır. İstediğiniz seviyeyi seçebilirsiniz. Esc duraklatır, Backspace seçili kelimeyi bırakır.</li><li><b>Piyano:</b> seçtiğiniz şarkı her zaman kendi ritminde çalar. Hedef hızda yazdığınız sürece müzik kesilmez, yavaşlarsanız sizi bekler. Metin bulunduğunuz dersten gelir. “Nota tuşları” seçeneğinde klavye gerçek piyano gibi çalışır; “Serbest çal” ile dilediğinizi çalarsınız. “Kendi şarkını ekle” ile bilgisayarınızdaki bir MIDI dosyasını (.mid) listeye katarsınız; şarkı yalnızca bu bilgisayarda kalır ve yedeklere girmez.</li><li><b>Tıp terimleri:</b> Oyunlar sayfasının altındaki “Kelimeler” seçeneğiyle bütün oyunlar tıp terimleriyle oynanır.</li><li><b>Günlük görev:</b> her gün zayıf tuşlarınıza göre beş dakikalık karışık tur. Üst üste oynadığınız günler serinizi uzatır.</li><li><b>Turnuva:</b> ağdaki 2-4 kişi beş oyunu arka arkaya oynar. Her oyunda birinci 10, ikinci 6, üçüncü 4, dördüncü 2 puan alır; toplamı en yüksek olan şampiyondur.</li><li><b>Ağda oyna:</b> aynı ağdaki 2-4 bilgisayar araba yarışı, duvar yık, düşen kelimeler, balon patlat ya da acil servis oynar; zombi savunmasında ise barikatı birlikte korur. Düşen kelimelerde ve balonlarda herkes aynı şeyleri görür, önce yazan puanı alır. Bir kişi “Yarış kur” der, diğerleri listeden katılır. İlk seferde Windows’un izin sorusuna Evet deyin.</li><li><b>Öğretmen:</b> kullanıcı ekranındaki 🎓 düğmesi; tüm öğrencilerin özetini gösterir, öğrenci dosyalarını içe aktarır.</li><li><b>Yedek:</b> tüm verileri dosyaya kaydedin ya da geri yükleyin. Veriler yalnızca bu bilgisayardaki tarayıcıda saklanır; düzenli yedek almanızı öneririz.</li></ul>' +
       '<h4>Hakkında</h4><p>10 Parmak, Türkçe F ve Q klavye için on parmak yazma çalışma programıdır. 198 ders içerir: 194 ders eski HotKey programının ders dosyalarından aktarılmış, eksik olan 4 ders (F 19, Q 46, Orta 75) yeniden yazılmıştır. İnternet bağlantısı gerektirmez.</p></div>';
     modal({ title: 'Yardım', wide: true, body: html, focus: false, buttons: [{ label: '✓ Tamam', cls: 'primary' }] });
   }
@@ -992,6 +994,7 @@
     if (APP.mergeGames) APP.mergeGames(target, src);
     target.lastActive = Math.max(target.lastActive || 0, src.lastActive || 0) || null;
   }
+  APP.mergeUser = mergeUser;
   function importFiles(files) {
     var db = APP.db(), added = 0, merged = 0, bad = 0, fullData = null;
     files.forEach(function (f) {
@@ -1022,7 +1025,7 @@
     var db = APP.db();
     modal({
       title: 'Yedekleme',
-      body: '<p>Veriler bu bilgisayardaki tarayıcıda saklanır. Bilgisayar değiştirirken ya da tarayıcı verileri silinmeden önce yedek alın.</p>' +
+      body: '<p>Veriler bu bilgisayardaki tarayıcıda saklanır. Program “10 Parmak.cmd” ile açıldıysa bir kopyası da Windows kullanıcı klasörünüzde tutulur. Bilgisayar değiştirirken ya da tarayıcı verileri silinmeden önce yedek alın.</p>' +
         '<p><button class="btn primary" id="bk-all">⬇ Tüm verileri yedekle</button></p>' +
         '<p><button class="btn" id="bk-load">⬆ Yedekten / öğrenci dosyasından yükle</button></p>' +
         (db.users.length ? '<div class="form-row"><label>Tek kullanıcıyı dışa aktar</label><div style="display:flex;gap:8px"><select id="bk-user">' + db.users.map(function (u) { return '<option value="' + esc(u.id) + '">' + esc(u.name) + '</option>'; }).join('') + '</select><button class="btn" id="bk-one">⬇ Dışa aktar</button></div></div>' : '') +
@@ -1131,7 +1134,7 @@
       APP.audio();
       if (APP.stopSplashMusic) APP.stopSplashMusic();
       if (APP.db().settings.fullscreenStart && !document.fullscreenElement) toggleFullscreen();
-      deleting = false; renderUsers(); APP.show('screen-users');
+      deleting = false; renderUsers(); APP.show('screen-users'); var first = $('#user-list .user-btn'); if (first) first.focus({ preventScroll: true });
     });
     var kickSplashAudio = function () {
       if ($('#screen-splash').classList.contains('active') && APP.startSplashMusic) APP.startSplashMusic();
@@ -1142,19 +1145,22 @@
     $('#modal-x').addEventListener('click', function () { closeModal(true); });
     $('#modal-root').addEventListener('mousedown', function (e) { if (e.target === e.currentTarget) closeModal(true); });
     $('#user-del-cancel').addEventListener('click', function () { deleting = false; renderUsers(); });
+    function stepLesson(d) { // önceki (-1) ya da sonraki (1) ders
+      var u = APP.user(); if (!u) return;
+      var s = APP.session(), f = APP.fam(u.layout);
+      if (s && (s.state === 'running' || s.state === 'paused' || s.state === 'countdown')) APP.stopRun(true);
+      var n = ((s && s.mode === 'lesson' && s.n) ? s.n : (u.last[f] || 1)) + d;
+      if (n > 99) { APP.toast('Zaten son derstesiniz (Ders 99).'); return; }
+      if (n < 1) { APP.toast('Zaten ilk derstesiniz (Ders 1).'); return; }
+      APP.loadLesson(n, f);
+    }
     var acts = {
       'user-add': addUserDialog,
       'user-del': function () { if (!APP.db().users.length) return; deleting = !deleting; renderUsers(); },
       teacher: teacherEntry, backup: backupDialog, fullscreen: toggleFullscreen, help: helpDialog,
       open: openLessonDialog, speedtest: speedTestDialog, custom: customDialog, stats: function () { statsDialog(); }, games: function () { APP.openGames(); }, piano: function () { APP.openPiano(); }, prefs: prefsDialog,
-      'next-lesson': function () {
-        var u = APP.user(); if (!u) return;
-        var s = APP.session(), f = APP.fam(u.layout);
-        if (s && (s.state === 'running' || s.state === 'paused' || s.state === 'countdown')) APP.stopRun(true);
-        var curN = (s && s.mode === 'lesson' && s.n) ? s.n : (u.last[f] || 1);
-        if (curN >= 99) { APP.toast('Zaten son derstesiniz (Ders 99).'); return; }
-        APP.loadLesson(curN + 1, f);
-      },
+      'prev-lesson': function () { stepLesson(-1); },
+      'next-lesson': function () { stepLesson(1); },
       logoff: function () {
         var s = APP.session(); if (s && (s.state === 'running' || s.state === 'paused')) APP.stopRun(false);
         APP.db().activeUserId = null; APP.save(); APP.applyPrefs(null); deleting = false; renderUsers(); APP.show('screen-users');

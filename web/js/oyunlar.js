@@ -10,6 +10,7 @@
   var LAST = 99; // her derse karşılık bir oyun seviyesi: acemi 1-58, orta 59-80, ileri 81-99 (APP.LEVELS)
   var ESKI = { kolay: 'Kolay', orta: 'Orta', zor: 'Hızlı' }; // 1.3 sürümünde kaydedilmiş skorların seviye adları
   var SETS = { ogrendigim: 'Dersin kelimeleri', tum: 'Tüm harfler', tip: 'Tıp terimleri' };
+  var ZORLUK = { kolay: { name: 'Kolay', k: 0.78, puan: 0.8 }, normal: { name: 'Normal', k: 1, puan: 1 }, zor: { name: 'Zor', k: 1.25, puan: 1.25 } };
   var GAMES = {
     dusen: { name: 'Düşen kelimeler', icon: 'i-g-fall', unit: 'puan', desc: 'Kelimeleri yere değmeden yazın. 5 kelime kaçarsa oyun biter.', how: 'Kelimenin ilk harfine basınca o kelimeye kilitlenirsiniz. Bırakmak için Backspace.' },
     yaris: { name: 'Araba yarışı', icon: 'i-g-race', unit: 'm', desc: 'Doğru harf arabayı hızlandırır, yanlış harf yavaşlatır. 1 dakika.', how: 'Üstteki metni yazın. Kelimeler arasında boşluk tuşuna basın.' },
@@ -44,7 +45,9 @@
   // ------------------------------------------------------------------ kullanıcı verisi
   function fixGames(u) {
     var g = u.games || (u.games = {});
-    g.prefs = Object.assign({ set: 'ogrendigim', hint: true }, g.prefs);
+    g.prefs = Object.assign({ set: 'ogrendigim', hint: true, zorluk: 'normal' }, g.prefs);
+    if (!ZORLUK[g.prefs.zorluk]) g.prefs.zorluk = 'normal';
+    g.tempo = g.tempo || { v: 0, t: 0, kat: {} }; // ölçülen yazma hızı (kar/dk), son ölçüm anı, oyun başına ayar katsayısı
     if (!SETS[g.prefs.set]) g.prefs.set = 'ogrendigim';
     g.scores = g.scores || {}; g.plays = g.plays || {}; g.badges = g.badges || {};
     g.words = g.words || 0;
@@ -76,15 +79,36 @@
   function at(n, a, b, c, d) {
     return n <= 58 ? a + (b - a) * (n - 1) / 57 : n <= 80 ? b + (c - b) * (n - 58) / 22 : c + (d - c) * (n - 80) / 19;
   }
-  function rateOf(n) { return Math.round(at(n, 40, 90, 125, 190)); } // o seviyede beklenen hız (kar/dk)
+  function netRate(n) { return Math.round(at(n, 40, 90, 125, 190)); } // ağ oyunlarında herkes için aynı olan hız (kar/dk)
+  // Tek kişilik oyunların hızı: oyuncunun ölçülen hızı x seviye x Kolay/Normal/Zor x o oyundaki son sonuçlar.
+  // Kolay dışında, seviyenin gerektirdiği bir alt sınır vardır; hızı ölçülmemiş oyuncuda netRate kullanılır.
+  function rateOf(n, id) {
+    var g = gdata(), kat = g.tempo.kat[id || curGame()] || 1, v = g.tempo.v;
+    var base = v ? Math.max(v * at(n, 0.72, 0.86, 0.95, 1.04), g.prefs.zorluk === 'kolay' ? 0 : at(n, 32, 62, 82, 105)) : netRate(n);
+    return Math.max(15, Math.min(600, Math.round(base * ZORLUK[g.prefs.zorluk].k * kat)));
+  }
+  function curGame() { return mix ? 'karisik' : G ? G.id : picked; }
+  // Derslerde ve hız testinde ölçülen hız da oyunların hızını günceller
+  function syncTempo() {
+    var u = APP.user(), T = gdata().tempo;
+    u.results.slice(-20).forEach(function (r) { if (r.t > T.t && r.net > 0 && r.sec >= 15) { T.v = blend(T.v, Math.max(r.net, r.gross * 0.75)); T.t = r.t; } });
+  }
+  function blend(old, v) { v = Math.max(20, Math.min(600, v)); return Math.round((old ? old * 0.65 + v * 0.35 : v) * 10) / 10; }
+  // Bir hedefi bulup yazmaya yetecek süre (sn)
+  function gapFor(len, rate) { return 0.45 + len * 60 / rate; }
+  // Bir hedefin ekranda kalma süresi: yeni hedeflerin geliş hızına bağlıdır, seviye arttıkça sıkışır
+  function stayFor(n, gap) { return Math.max(6, Math.min(20, 2.5 + gap * at(n, 6, 4.8, 4, 3.3))); }
+  function nomLen(n) { return wholeSet() ? at(n, 3, 4.5, 6, 7.5) : at(n, 3, 5, 6.5, 8); } // hedef sayısı hesabındaki ortalama kelime boyu
+  // Hedef sayısı: oyun, oyuncunun hızı ne olursa olsun yaklaşık sec saniye sürsün
+  function countFor(n, id, sec, lo, hi, len) { return Math.max(lo, Math.min(hi, Math.round(sec / gapFor(len || nomLen(n), rateOf(n, id))))); }
   function multOf(n) { return Math.round((1 + (n - 1) / 49) * 10) / 10; }
-  function huntWait(n) { return 60 / at(n, 40, 64, 88, 120); }
+  function huntWait(n) { return Math.max(0.42, gapFor(1, rateOf(n, mix ? 'karisik' : 'av')) * 0.94); }
   var GOAL = {
-    dusen: function (n) { return Math.round(at(n, 10, 16, 20, 25)); },
-    balon: function (n) { return Math.round(at(n, 15, 18, 22, 28)); },
-    av: function (n) { return Math.round(60 / huntWait(n) * at(n, 0.55, 0.6, 0.65, 0.7)); },
-    yaris: rateOf, sprint: rateOf, duvar: wallRate,
-    karisik: function (n) { return Math.round(at(n, 70, 220, 320, 480)) * 10; }
+    dusen: function (n) { return countFor(n, 'dusen', at(n, 45, 60, 70, 80), 8, 45); },
+    balon: function (n) { return countFor(n, 'balon', at(n, 35, 50, 60, 70), 10, 50, n <= 20 ? 1.6 : 0); },
+    av: function (n) { return Math.round(60 / huntWait(n) * at(n, 0.7, 0.78, 0.84, 0.9)); },
+    yaris: function (n) { return Math.round(rateOf(n, 'yaris') * 0.94); }, sprint: function (n) { return rateOf(n, 'sprint'); }, duvar: wallRate,
+    karisik: function (n) { return Math.round(rateOf(n, 'karisik') * at(n, 2.2, 2.7, 3, 3.3)) * 10; }
   };
   var GOALTEXT = {}; // sonradan eklenen oyunların hedef cümleleri
   function goalText(id, n) {
@@ -114,7 +138,7 @@
     });
     Object.keys(b.daily.days).forEach(function (d) { a.daily.days[d] = Math.max(a.daily.days[d] || 0, APP.num(b.daily.days[d])); });
     a.akv.harf = Math.max(APP.num(a.akv.harf), APP.num(b.akv.harf));
-    a.words = Math.max(a.words, b.words);
+    a.words = Math.max(a.words, b.words); if (b.tempo.t > a.tempo.t) a.tempo = b.tempo;
     ['races', 'wins'].forEach(function (k) { a.net[k] = Math.max(a.net[k], b.net[k]); });
   };
 
@@ -154,6 +178,21 @@
     return all.filter(function (c) { return had[c]; }).concat(all.filter(function (c) { return !had[c]; }));
   }
   function freshChars(n) { var had = {}; for (var i = 1; i < n; i++) { var l = lessonOf(i); if (l) low(l.l.join('')).split('').forEach(function (c) { had[c] = 1; }); } return lessonChars(n).filter(function (c) { return !had[c]; }); }
+  // Dersin kelimeleri derste yazıldığı gibi: büyük harf, noktalama, rakam ve kesme işaretiyle. Aynı kelimenin işaretli hali seçilir
+  function lessonItems(n) {
+    var by = {}, order = [];
+    lessonTokens(n).forEach(function (w) { var k = low(w).replace(/^["'(]+|[,.;:!?"')]+$/g, '') || w; if (!by['_' + k]) order.push(k); if (!by['_' + k] || w.length > by['_' + k].length) by['_' + k] = w; });
+    var a = order.map(function (k) { return by['_' + k]; });
+    return a.length < 12 ? uniq(a.concat(lessonWords(n))) : a;
+  }
+  // İleri düzeyde bazı hedefler dersten iki kelimelik öbeklerdir (ağ oyunlarında yok)
+  function pairs(n, max) {
+    if (n <= 80) return [];
+    if (wholeSet()) { var a = tipSet() ? [] : shuffle(buildWords(3, 7)), o = []; for (var i = 0; i + 1 < a.length && o.length < 20; i += 2) o.push(a[i] + ' ' + a[i + 1]); return o; }
+    var t = lessonTokens(n); return uniq(t.map(function (w, i) { return i % 2 || !t[i + 1] || /[.!?]$/.test(w) ? '' : w + ' ' + t[i + 1]; })).filter(function (s) { return s.length <= max; });
+  }
+  // Hedefli oyunların torbası; "Tüm harfler" ve tıp terimlerinde büyük harf, noktalama ve sayılar seviyeye göre eklenir
+  function dressed(list) { var b = bag(list); return wholeSet() ? function () { return dress(b()); } : b; }
   // Dersin birbirinden farklı kelimeleri; kelimenin başındaki ve sonundaki noktalama atılır
   function lessonWords(n, max) {
     var a = uniq(lessonTokens(n).map(function (w) { return /[a-zçğıöşü]/i.test(w) ? w.replace(/^["'(]+|[,.;:!?"')]+$/g, '') || w : w; }));
@@ -197,7 +236,7 @@
     return POOL;
   }
   function buildWords(min, max) {
-    var list = tipSet() ? tipWords(min, max) : wholeSet() ? wordsFor(letters(), min, max) : lessonWords(LV);
+    var list = tipSet() ? tipWords(min, max) : wholeSet() ? wordsFor(letters(), min, max) : lessonItems(LV);
     if (!mix || !mix.weak) return list;
     // Günlük görev: zayıf tuşların en yoğun olduğu kelimeler
     var w = weakLetters().keys, share = function (s) { return low(s).split('').filter(function (c) { return w.indexOf(c) >= 0; }).length / s.length; };
@@ -273,8 +312,8 @@
   function by(a, b, c, d) { return at(LV, a, b, c, d); }
   function byInt(a, b, c, d) { return Math.round(by(a, b, c, d)); }
   function avgLen(list) { return list.reduce(function (a, w) { return a + w.length; }, 0) / (list.length || 1); }
-  // Oyun ilerledikçe seviye kendi içinde %25'e kadar hızlanır
-  function ramp(done, goal) { return 1 + 0.25 * Math.min(1, G.mixed ? G.t / (G.limit || 30) : done / goal); }
+  // Oyun rahat başlar, sona doğru hızlanır; son iki canda biraz soluk aldırır
+  function ramp(done, goal) { return (0.9 + 0.27 * Math.min(1, G.mixed ? G.t / (G.limit || 30) : done / goal)) * (G.g && G.g.lives && !G.mixed && G.lives <= 2 ? 0.85 : 1); }
   function winIf(done, goal) { if (!G.mixed && done >= goal && G.state === 'run') { G.win = true; endGame(); } }
   function addScore(n, x, y) { G.score = Math.max(0, G.score + n); if (x != null) floatText((n > 0 ? '+' : '') + n, x, y, n > 0 ? '#0d6b12' : '#b00000'); }
   function comboMult() { return Math.min(3, 1 + Math.floor(G.combo / 5) * 0.5); }
@@ -331,21 +370,21 @@
 
   // ---------------------------------------------- 1) Düşen kelimeler
   MAKE.dusen = function () {
-    var T = new Targets(), list = buildWords(byInt(2, 3, 3, 4), byInt(3, 6, 8, 11)), next = bag(list), wait = 0, bricks = [], doneN = 0, S = TILE, goal = GOAL.dusen(LV);
-    var gap = avgLen(list) * 60 / (rateOf(LV) * 0.85); // iki kelime arası (sn)
+    var T = new Targets(), list = buildWords(byInt(2, 3, 3, 4), byInt(3, 6, 8, 11)), next = dressed(list.concat(pairs(LV, 17))), wait = 0, bricks = [], doneN = 0, S = TILE, goal = GOAL.dusen(LV);
+    var rate = rateOf(LV), v0 = (H - 30) / stayFor(LV, gapFor(avgLen(list), rate)); // iki kelime arası, kelimenin boyuna göredir
     function floor() { return GROUND - bricks.length * (S + 2); }
     return {
-      lives: 5,
+      lives: 5, space: true,
       update: function (dt) {
         wait -= dt;
         if ((wait <= 0 || !T.items.length) && T.items.length < 9) {
           var w = distinct(next, T.items), x = w && freeX(w.length * S, T.items, function (o) { return o.y < 34; });
           if (w && x != null) {
             T.items.push({ w: w, n: 0, x: x, y: 0, width: w.length * S, left: function () { return floor() - this.y; } });
-            wait = gap / ramp(doneN, goal);
+            wait = gapFor(w.length, rate) / ramp(doneN, goal);
           } else wait = 0.25;
         }
-        var v = by(13, 19, 24, 31) * ramp(doneN, goal) * (G.mixed ? 1.2 : 1);
+        var v = v0 * ramp(doneN, goal) * (G.mixed ? 1.2 : 1);
         T.items.slice().forEach(function (it) {
           it.y += v * dt;
           if (it.y + S >= floor() && G.state === 'run') {
@@ -375,10 +414,11 @@
   };
 
   // ---------------------------------------------- 4) Balon patlat
+  function shortOnes(a, max) { var b = a.filter(function (w) { return w.length <= max; }); return b.length > 3 ? b : a; }
   MAKE.balon = function () {
     var T = new Targets(), wait = 0, popped = 0, t = 0, goal = GOAL.balon(LV);
-    var list = wholeSet() ? (LV <= 20 ? letters() : buildWords(byInt(1, 2, 3, 3), byInt(2, 4, 6, 8))) : (LV <= 20 ? letters() : []).concat(lessonWords(LV, LV <= 20 ? 5 : 9)), next = bag(list);
-    var gap = Math.max(LV <= 20 ? at(LV, 1.9, 0.3, 0.3, 0.3) : 0, avgLen(list) * 60 / (rateOf(LV) * 0.85));
+    var list = wholeSet() ? (LV <= 20 ? letters() : buildWords(byInt(1, 2, 3, 3), byInt(2, 4, 6, 8))) : (LV <= 20 ? letters() : []).concat(shortOnes(buildWords(), LV <= 20 ? 5 : 12)), next = LV > 20 ? dressed(list) : bag(list);
+    var rate = rateOf(LV), v0 = (H + 20) / (stayFor(LV, gapFor(avgLen(list), rate)) * 0.9);
     return {
       lives: 5,
       update: function (dt) {
@@ -388,10 +428,10 @@
           if (w && x != null) {
             var heart = !G.mixed && G.lives < 5 && Math.random() < 0.12;
             T.items.push({ w: w, n: 0, x: x, y: H - r, r: r, width: r * 2, heart: heart, c: heart ? ['#ffb3c8', '#d81b60'] : pick(BALLOONS), ph: rnd(0, 6), left: function () { return this.y; } });
-            wait = gap / ramp(popped, goal);
+            wait = gapFor(w.length, rate) / ramp(popped, goal);
           } else wait = 0.25;
         }
-        var v = by(24, 28, 33, 40) * ramp(popped, goal);
+        var v = v0 * ramp(popped, goal);
         T.items.slice().forEach(function (it) {
           it.y -= v * dt;
           if (it.y + it.r < 0 && G.state === 'run') { T.drop(it); loseLife(it.x + it.r, 24); }
@@ -420,8 +460,10 @@
   // ---------------------------------------------- 3) Harf avı
   MAKE.av = function () {
     var weak = weakLetters(), items = [], wait = 0, stat = {}, golds = 0, caught = 0, lastCh = '', goal = GOAL.av(LV);
-    // İleri düzeyde rakamlar da düşer
-    var plain = letters().concat(LV > 80 && wholeSet() ? '0123456789'.split('') : []).filter(function (c) { return weak.keys.indexOf(c) < 0; });
+    // Orta düzeyden itibaren büyük harfler ve işaretler, ileri düzeyde rakamlar da düşer
+    var caps = LV <= 58 ? [] : wholeSet() ? allLetters().map(function (c) { return c.toLocaleUpperCase('tr'); }).concat([',', '.', '?', '!']) : uniq(lessonOf(LV).l.join('').split('')).filter(function (c) { return /[A-ZÇĞİÖŞÜ]/.test(c); });
+    var hunt = huntWait(LV), v0 = H / Math.max(3.4, Math.min(9, 2 + hunt * by(5, 3.6, 3, 2.6)));
+    var plain = letters().concat(caps, LV > 80 ? '0123456789'.split('') : []).filter(function (c) { return weak.keys.indexOf(c) < 0; });
     weak.keys.forEach(function (k) { stat[k] = { hit: 0, miss: 0 }; });
     function urgent() { return items.slice().sort(function (a, b) { return b.y - a.y; })[0]; }
     return {
@@ -433,7 +475,7 @@
           for (var i = 0; i < 6; i++) { ch = pick(src); if (ch !== lastCh) break; }
           lastCh = ch;
           var s = gold ? 38 : 28, x = freeX(s, items, function (o) { return o.y < 44; });
-          if (x != null) { items.push({ ch: ch, gold: gold, x: x, y: 0, s: s, width: s, v: by(36, 50, 62, 78) * rnd(0.85, 1.15) }); wait = huntWait(LV); }
+          if (x != null) { items.push({ ch: ch, gold: gold, x: x, y: 0, s: s, width: s, v: v0 * rnd(0.85, 1.15) }); wait = hunt / ramp(G.t, 60); }
         }
         items.slice().forEach(function (it) {
           it.y += it.v * dt;
@@ -468,19 +510,19 @@
   function tipPhrases(max) { return LV <= 30 ? tipWords(3, max) : window.TIP.cumleler.concat(shuffle(tipWords(3, max)).slice(0, 30)); }
   // Dersin metni, rastgele bir kelimesinden başlayarak sırayla
   function inOrder(list) { var i = Math.floor(Math.random() * list.length); return function () { return list[i++ % list.length]; }; }
-  // Tüm harfler seçiliyken: orta düzeyden itibaren büyük harf, ileri düzeyde ayrıca noktalama ve sayılar
+  // Tüm harfler ve tıp terimlerinde: orta düzeyden itibaren büyük harf ve noktalama, ileri düzeyde ayrıca sayılar
   function dress(w) {
-    if (LV > 80 && Math.random() < by(0, 0, 0.06, 0.14)) return String(Math.floor(rnd(10, 2000)));
-    if (LV > 58 && Math.random() < by(0, 0.1, 0.25, 0.35)) w = w[0].toLocaleUpperCase('tr') + w.slice(1);
-    if (LV > 80 && Math.random() < by(0, 0, 0.1, 0.25)) w += pick([',', '.', ',', '.', '?']);
+    if (LV > 80 && !tipSet() && Math.random() < by(0, 0, 0.08, 0.15)) return String(Math.floor(rnd(10, 2000)));
+    if (LV > 58 && Math.random() < by(0, 0.2, 0.4, 0.5)) w = w[0].toLocaleUpperCase('tr') + w.slice(1);
+    if (LV > 58 && Math.random() < by(0, 0.12, 0.3, 0.45)) w += pick(LV > 80 ? [',', '.', ';', ':', '?', '!'] : [',', '.', ',', '.', '?']);
     return w;
   }
   // Ağ yarışında herkesin aynı anda göreceği kelimeler ya da balonlar. İlk satır hız (piksel/sn),
   // sonraki her satır "kelime an yer": an saniyenin onda biri, yer soldan piksel
   function targetList(kind, n, count, players, width) {
-    LV = n; var fall = kind === 'dusen', list = fall || LV > 20 ? buildWords(byInt(2, 3, 3, 4), byInt(3, 6, 8, 9)) : letters().concat(wholeSet() ? [] : lessonWords(LV, 5));
+    LV = n; var fall = kind === 'dusen', list = fall || LV > 20 ? buildWords(byInt(2, 3, 3, 4), byInt(3, 6, 8, 9)) : letters().concat(wholeSet() ? [] : shortOnes(buildWords(), 5));
     if (!fall) { var short = list.filter(function (w) { return w.length < 10; }); if (short.length > 3) list = short; }
-    var next = bag(list), v = fall ? by(17, 22, 27, 34) : by(24, 28, 33, 40), gap = Math.max(0.6, avgLen(list) * 60 / (rateOf(LV) * 0.85) / players);
+    var next = fall || LV > 20 ? dressed(list) : bag(list), v = fall ? by(17, 22, 27, 34) : by(24, 28, 33, 40), gap = Math.max(0.6, avgLen(list) * 60 / (netRate(LV) * 0.85) / players);
     var out = [], t = 0, stay = H / v;
     for (var i = 0; i < 4000 && out.length < count; i++) {
       var on = out.filter(function (o) { return t - o.t < stay; }), w = on.length < 12 && distinct(next, on), size = w && (fall ? w.length * TILE : balloonR(w) * 2);
@@ -519,7 +561,7 @@
   // ---------------------------------------------- 2) Araba yarışı
   MAKE.yaris = function () {
     var st = new Stream(byInt(2, 3, 3, 3), byInt(4, 7, 9, 13)), K = 0.9, v = 0, pos = 0, scroll = 0;
-    var rate = rateOf(LV), rival = 0, rec = best(gdata(), 'yaris'), ghost = 0; // rakip hızı: kar/dk
+    var rate = GOAL.yaris(LV), rival = 0, rec = best(gdata(), 'yaris'), ghost = 0; // rakip hızı: kar/dk
     // Her doğru karakter toplam 2 metre yol kazandırır (hız sönümü K ile)
     return {
       limit: 60, waitKey: true, score: function () { return Math.round(pos); }, stream: st,
@@ -645,11 +687,11 @@
   Wall.prototype.hint = function () { var i = this.at(); return i < 0 ? null : this.texts[i][this.prog[i]]; };
   // Duvarın görüntüsü ve yıkılma efektleri duvar.js içinde
   var DV = APP.DUVAR;
-  function wallRate(n) { return Math.round(rateOf(n) * 0.85); } // rakibin hızı: kelimeyi arayıp bulma payı düşülmüş
+  function wallRate(n) { return Math.round(rateOf(n, 'duvar') * 0.85); } // rakibin hızı: kelimeyi arayıp bulma payı düşülmüş
   var MY = [12, 28, 580, 248], HIS = [622, 28, 310, 248]; // duvarların yeri: x, y, genişlik, yükseklik
 
   MAKE.duvar = function () {
-    var texts = wallTexts(LV, byInt(48, 85, 105, 130)), me = new Wall(texts), pc = new Wall(texts), order = shuffle(texts.map(function (s, i) { return i; }));
+    var texts = wallTexts(LV, Math.round(Math.max(byInt(48, 85, 105, 130), Math.min(150, wallRate(LV) * by(0.5, 0.65, 0.75, 0.85))))), me = new Wall(texts), pc = new Wall(texts), order = shuffle(texts.map(function (s, i) { return i; }));
     var A = DV.build(texts, MY[0], MY[1], MY[2], MY[3]), B = DV.build(texts, HIS[0], HIS[1], HIS[2], HIS[3]), part = 0, delay = 1.5, end = 0, endT = 0;
     function over() { end = 1.3; endT = G.t; } // son tuğlalar da yere düşsün, sonra sonuç gösterilsin
     return {
@@ -683,8 +725,8 @@
 
   function newRound(id, opts) {
     fx = []; HD.reset(); HD.use(ctx, view, calm); DV.reset(); DV.use(ctx, view, calm);
-    G = { id: id, mixed: !!(opts && opts.mixed), t: 0, score: 0, combo: 0, maxCombo: 0, words: 0, hits: 0, errs: 0, lives: 0, state: 'count', count: 3 };
-    G.g = MAKE[id](); // MAKE içinde G okunabilir
+    G = { id: id, mixed: !!(opts && opts.mixed), t: 0, score: 0, combo: 0, maxCombo: 0, words: 0, hits: 0, errs: 0, lives: 0, state: 'count', count: 3, keyMs: 0, keyN: 0, hitT: 0 };
+    G.goal = GOAL[id](LV); G.g = MAKE[id](); // MAKE içinde G okunabilir
     G.lives = G.g.lives || 0;
     G.limit = G.mixed ? mix.limit || 30 : (G.g.limit || 0);
     $('#game-title').textContent = (G.mixed ? (mix.title || 'Karışık oyun') + ' ' + (mix.i + 1) + '/' + mix.order.length + ': ' : '') + GAMES[id].name + ' • ' + levelName(LV);
@@ -696,7 +738,7 @@
   }
   function setCalm() { calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
   function play(id, n) {
-    LV = n || curLevel(id); myLv(id).cur = LV;
+    syncTempo(); picked = id; LV = n || curLevel(id); myLv(id).cur = LV;
     var s = APP.session(); if (s && s.state === 'running') APP.pause();
     view1('game-play'); fitCanvas(); buildKeyboard();
     setCalm();
@@ -764,12 +806,15 @@
     var info = window.KLAVYE.keysFor(kbLayout, ch); if (!info) return;
     $$('#game-keyboard .key[data-id="' + info.keys[0] + '"]').forEach(function (e) { var c = wrong ? 'wrong' : 'press'; e.classList.add(c); setTimeout(function () { e.classList.remove(c); }, wrong ? 260 : 110); });
   }
+  var OLCU = { dusen: 0.88, balon: 0.88, zombi: 0.88, uzay: 0.92, yaris: 1, sprint: 1, duvar: 1, akvaryum: 1, kosu: 1 }; // hız ölçülen oyunlar; kelime içi hız, düz yazıdan biraz yüksektir
+  function inWord() { return !!(G.g.stream || G.g.space && G.id === 'duvar' || G.g.typed && G.g.typed()[0]); }
   function typeKey(ch) {
     if (!G) return;
     if (G.state === 'wait') { if (ch === ' ') return; G.state = 'run'; }
     if (G.state !== 'run') return;
     if (ch === ' ' && !G.g.stream && !G.g.space) return;
-    var e0 = G.errs; G.g.key(ch); pressAnim(ch, G.errs > e0);
+    var e0 = G.errs, h0 = G.hits, on = inWord(), t = performance.now(); G.g.key(ch); pressAnim(ch, G.errs > e0);
+    if (G.hits > h0) { if (on && G.hitT) { G.keyMs += Math.min(2500, t - G.hitT); G.keyN++; } G.hitT = t; } // iki doğru vuruş arası: hız ölçümü
   }
   function pauseGame() {
     if (!G || G.net || (G.state !== 'run' && G.state !== 'count' && G.state !== 'wait')) return; // ağ yarışı duraklatılamaz
@@ -783,6 +828,7 @@
   function endGame() {
     if (G.state === 'over') return;
     G.state = 'over'; G.endAt = performance.now();
+    var olcu = OLCU[G.id]; if (olcu && G.keyN >= 25) G.cpm = G.keyN * 60000 / G.keyMs * olcu;
     if (mix) {
       var s = mix.sum, sc = mixScore();
       s.score += sc; s.words += G.words; s.hits += G.hits; s.errs += G.errs; s.t += G.t; s.maxCombo = Math.max(s.maxCombo, G.maxCombo);
@@ -797,7 +843,7 @@
 
   function finish() {
     if (mix && mix.done) { mix.done(); return; }
-    var g = gdata(), id = mix ? 'karisik' : G.id, D = GAMES[id], old = best(g, id), mult = G.g.stream || mix ? 1 : multOf(LV);
+    var g = gdata(), id = mix ? 'karisik' : G.id, D = GAMES[id], old = best(g, id), mult = G.g.stream || mix ? 1 : Math.round(multOf(LV) * ZORLUK[g.prefs.zorluk].puan * 10) / 10;
     var score = mix ? mix.sum.score : curScore(), met = mix ? score >= GOAL.karisik(LV) : G.g.won ? G.g.won() : !!G.win;
     if (G.win) score += G.lives * 20;
     score = G.final = Math.round(score * mult);
@@ -808,7 +854,7 @@
       L.done[n] = Math.max(before, stars); if (n < LAST) L.cur = n + 1;
     }
     if (played) {
-      var rec = { s: score, t: Date.now(), n: n, set: g.prefs.set, acc: acc(), sec: Math.round(G.t), w: G.words, kb: APP.fam(APP.user().layout) };
+      var rec = { s: score, t: Date.now(), n: n, set: g.prefs.set, acc: acc(), sec: Math.round(G.t), w: G.words, kb: APP.fam(APP.user().layout), z: g.prefs.zorluk };
       g.scores[id] = sortScores(id, (g.scores[id] || []).concat([rec]));
       g.plays[id] = (g.plays[id] || 0) + 1; g.words += G.words;
       fresh = award(g, id, score);
@@ -816,7 +862,7 @@
     APP.save();
     G.passed = stars > 0;
     var rows = [['Hedef', (stars ? '✓ ' : '✗ ') + goalText(id, n)],
-      ['Puan', '<b>' + score + '</b> ' + D.unit + (mult > 1 ? ' <small>(seviye katsayısı x' + String(mult).replace('.', ',') + ')</small>' : '') + ' &nbsp; ' + (isRec ? '<b class="rec">Yeni rekor!</b>' + (old ? ' <small>önceki ' + old + '</small>' : '') : '<small>rekorunuz ' + Math.max(old, score) + '</small>')],
+      ['Puan', '<b>' + score + '</b> ' + D.unit + (mult !== 1 ? ' <small>(seviye ve zorluk katsayısı x' + String(mult).replace('.', ',') + ')</small>' : '') + ' &nbsp; ' + (isRec ? '<b class="rec">Yeni rekor!</b>' + (old ? ' <small>önceki ' + old + '</small>' : '') : '<small>rekorunuz ' + Math.max(old, score) + '</small>')],
       ['Doğruluk', '%' + String(acc()).replace('.', ',') + ' &nbsp; <small>en uzun seri ' + G.maxCombo + (G.words ? ', yazılan kelime ' + G.words : '') + '</small>']];
     if (id === 'yaris') rows.push(['Yarış', G.g.won() ? 'Birinci oldunuz, rakip ' + G.g.rival() + ' m' : 'Rakip kazandı: ' + G.g.rival() + ' m']);
     if (id === 'duvar') rows.push(['Duvar', G.win ? 'Önce siz yıktınız, bilgisayarın ' + G.g.pcLeft() + ' tuğlası kaldı' : 'Bilgisayar önce yıktı, sizin ' + G.g.left() + ' tuğlanız kaldı']);
@@ -829,8 +875,18 @@
     var next = G.passed && n < LAST; $('#game-next').classList.toggle('hidden', !next);
     $('#game-next').textContent = 'Seviye ' + (n + 1) + '’e geç (Enter)'; $('#game-again').textContent = 'Tekrar oyna' + (next ? '' : ' (Enter)');
     $('#game-over').classList.remove('hidden');
+    if (played) { adapt(id, stars); rows.push(['Tempo', tempoText(id, n)]); $('#game-over-rows').innerHTML = rowsHtml(rows, fresh); APP.save(); }
     paintHint(null);
     if (stars && !before) APP.celebrate('Seviye ' + n + ' geçildi!'); else if (isRec && old) APP.celebrate('Yeni rekor!'); else APP.SND.done(played);
+  }
+  // Oyun sonu ayarı: ölçülen hız güncellenir, bu oyun üç yıldızda biraz hızlanır, kaybedince yavaşlar
+  function adapt(id, stars) {
+    var T = gdata().tempo, old = T.kat[id] || 1; if (G.cpm) { T.v = blend(T.v, G.cpm); T.t = Date.now(); }
+    T.kat[id] = Math.round(Math.max(0.6, Math.min(1.5, old * [0.9, 1.01, 1.04, 1.08][stars])) * 1000) / 1000;
+  }
+  function tempoText(id, n) {
+    var g = gdata(), v = g.tempo.v;
+    return ZORLUK[g.prefs.zorluk].name + (v ? ' &nbsp; <small>ölçülen hızınız ' + Math.round(v) + ' kar/dk, bu seviyenin yeni temposu ' + rateOf(n, id) + ' kar/dk</small>' : '');
   }
   function rowsHtml(rows, fresh) {
     return rows.map(function (r) { return '<div class="go-row"><span>' + r[0] + '</span><span>' + r[1] + '</span></div>'; }).join('') +
@@ -874,11 +930,11 @@
     },
     badge: function (id, info, test) { BADGES[id] = info; TESTS[id] = test; },
     games: GAMES, badges: BADGES, order: ORDER, cur: function () { return G; }, lv: function () { return LV; }, setLv: function (n) { LV = n; }, view1x: function () { return view; }, calm: function () { return calm; },
-    at: at, by: by, byInt: byInt, rateOf: rateOf, avgLen: avgLen, ramp: ramp, winIf: winIf, endGame: function () { endGame(); }, addScore: addScore, comboMult: comboMult, good: good, bad: bad, loseLife: loseLife, record: record,
+    at: at, by: by, byInt: byInt, rateOf: rateOf, netRate: netRate, gapFor: gapFor, stayFor: stayFor, countFor: countFor, pairs: pairs, dressed: dressed, phrases: phrases, lessonText: function (n) { return lessonOf(n) ? lessonOf(n).l.join(' ') : ''; }, avgLen: avgLen, ramp: ramp, winIf: winIf, endGame: function () { endGame(); }, addScore: addScore, comboMult: comboMult, good: good, bad: bad, loseLife: loseLife, record: record,
     low: low, rnd: rnd, pick: pick, shuffle: shuffle, bag: bag, uniq: uniq, distinct: distinct, buildWords: buildWords, letters: letters, levelLetters: levelLetters, wholeSet: wholeSet, tipSet: tipSet, weak: weakLetters, award: award, starText: starText,
     // Art arda oyunlar: m = { order, limit, title, goal, weak, done, again }
     mix: function (m, n) {
-      LV = n; var s = APP.session(); if (s && s.state === 'running') APP.pause();
+      LV = n; syncTempo(); var s = APP.session(); if (s && s.state === 'running') APP.pause();
       APP.show('screen-games'); view1('game-play'); fitCanvas(); buildKeyboard(); setCalm(); G = null;
       mix = Object.assign({ i: 0, sum: { score: 0, words: 0, hits: 0, errs: 0, maxCombo: 0, t: 0 }, parts: [] }, m); newRound(mix.order[0], { mixed: true }); return mix;
     },
@@ -891,7 +947,7 @@
     start: function (game, title) { // game: { stream, tick, key, draw, ... }
       var s = APP.session(); if (s && s.state === 'running') APP.pause();
       mix = null; fx = []; HD.reset(); APP.show('screen-games'); view1('game-play'); fitCanvas(); buildKeyboard(); setCalm();
-      G = { id: 'ag', net: true, t: 0, score: 0, combo: 0, maxCombo: 0, words: 0, hits: 0, errs: 0, lives: 0, limit: 0, state: 'count', count: 5, g: game };
+      G = { id: 'ag', net: true, t: 0, score: 0, combo: 0, maxCombo: 0, words: 0, hits: 0, errs: 0, lives: 0, limit: 0, state: 'count', count: 5, keyMs: 0, keyN: 0, hitT: 0, g: game };
       $('#game-title').textContent = title; $('#game-how').textContent = game.how || GAMES.ag.how;
       $('#game-over').classList.add('hidden'); $('#game-pause').classList.add('hidden');
       paintHud(); draw(); if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); }
@@ -913,7 +969,7 @@
     }).join('');
     $$('#games-grid .gcard').forEach(function (b) { b.addEventListener('click', function () { APP.audio(); openLevels(b.getAttribute('data-game')); }); });
     $$('input[name=gset]').forEach(function (r) { r.checked = r.value === g.prefs.set; });
-    $('#g-hint').checked = g.prefs.hint;
+    $('#g-hint').checked = g.prefs.hint; paintZor();
     var n = Object.keys(BADGES).filter(function (b) { return g.badges[b]; }).length;
     $('#badge-count').textContent = n + ' / ' + Object.keys(BADGES).length;
     if (APP.GUNLUK) APP.GUNLUK.paint();
@@ -929,7 +985,7 @@
   var picked = null;
   function openLevels(id) {
     G = null; mix = null; picked = id; APP.show('screen-games'); view1('game-levels');
-    var L = myLv(id), cur = curLevel(id);
+    syncTempo(); var L = myLv(id), cur = curLevel(id);
     $('#levels-title').textContent = GAMES[id].name; $('#levels-user').textContent = '★ ' + starsOf(id) + ' / ' + LAST * 3;
     $('#levels').innerHTML = Object.keys(APP.LEVELS).map(function (k) {
       var K = APP.LEVELS[k], h = '', done = 0;
@@ -946,9 +1002,11 @@
     });
     showLevel(cur); var c = $('#levels .cur'); if (c) c.focus({ preventScroll: true });
   }
+  var shown = 1;
+  function paintZor() { var z = gdata().prefs.zorluk; $$('[data-zor]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-zor') === z); b.setAttribute('aria-pressed', b.getAttribute('data-zor') === z); }); }
   function showLevel(n) {
-    var fresh = freshChars(n), words = lessonWords(n), note = GAMES[picked].note ? GAMES[picked].note : tipSet() ? 'Tıp terimleri' : wholeSet() ? 'Tüm harflerden karışık kelimeler' : (fresh.length ? 'Yeni: ' + fresh.join(' ') + ' • ' : '') + 'Ders ' + n + ': ' + words.slice(-9).join(', ');
-    $('#level-info').innerHTML = '<b>' + levelName(n) + '</b> &nbsp; <small>' + esc(note.length > 95 ? note.slice(0, 94) + '…' : note) + '</small><br>Hedef: ' + esc(goalText(picked, n));
+    shown = n; paintZor(); var fresh = freshChars(n), words = lessonItems(n), note = GAMES[picked].note ? GAMES[picked].note : tipSet() ? 'Tıp terimleri' : wholeSet() ? 'Tüm harflerden karışık kelimeler' + (n > 80 ? ', büyük harf, noktalama ve sayılar' : n > 58 ? ', büyük harf ve noktalama' : '') : (fresh.length ? 'Yeni: ' + fresh.join(' ') + ' • ' : '') + 'Ders ' + n + ': ' + words.slice(-9).join(', ');
+    $('#level-info').innerHTML = '<b>' + levelName(n) + '</b> &nbsp; <small>' + esc(note.length > 95 ? note.slice(0, 94) + '…' : note) + '</small><br>Hedef: ' + esc(goalText(picked, n)) + ' <small>• tempo ' + rateOf(n, picked) + ' kar/dk' + (gdata().tempo.v ? ' (hızınız ' + Math.round(gdata().tempo.v) + ')' : '') + '</small>';
   }
   function scoresDialog() {
     var who = 'ben', id = (mix ? 'karisik' : G && G.id) || 'dusen', body = document.createElement('div');
@@ -1027,6 +1085,7 @@
     $('#game-again').addEventListener('click', again); $('#game-next').addEventListener('click', nextLevel);
     $('#game-menu').addEventListener('click', goBack);
     $$('input[name=gset]').forEach(function (r) { r.addEventListener('change', function () { gdata().prefs.set = r.value; APP.save(); }); });
+    $$('[data-zor]').forEach(function (b) { b.addEventListener('click', function () { gdata().prefs.zorluk = b.getAttribute('data-zor'); APP.save(); paintZor(); if (!$('#game-levels').classList.contains('hidden')) showLevel(shown); }); });
     $('#g-hint').addEventListener('change', function (e) { gdata().prefs.hint = e.target.checked; APP.save(); });
     window.addEventListener('resize', function () { if (!active()) return; fitCanvas(); if (G) draw(); });
   });

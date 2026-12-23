@@ -52,6 +52,7 @@
     var base = port, i = 0;
     return (function next() { return call('selam', null, 2500, base + i).then(function (o) { port = base + i; found = true; return o; }, function (e) { if (++i > 2) throw e; return next(); }); })();
   }
+  APP.YARDIMCI = { on: !!tok, hello: hello, call: call, b64: b64 };
   if (tok) { // yardımcı, sayfa açık olduğu sürece çalışır
     var keep = function () { hello().catch(function () {}); };
     setTimeout(keep, 2000); setInterval(keep, 20000);

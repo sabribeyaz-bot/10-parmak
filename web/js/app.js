@@ -79,15 +79,18 @@
     DB.settings = Object.assign({}, d.settings, DB.settings);
     if (!DB.settings.teacherPin && DB.settings.lessonLockV !== 2) { DB.settings.lessonLock = false; DB.settings.lessonLockV = 2; }
     DB.settings.passNet = Object.assign({}, d.settings.passNet, DB.settings.passNet);
-    DB.users.forEach(fixUser);
+    DB.users.forEach(fixUser); stamp();
   }
+  // store: bu tarayıcı deposunun kimliği, saved: son kayıt anı, gone: silinen kullanıcılar (kayit.js dosyadaki kopyayla karşılaştırır)
+  function stamp() { if (!DB.store) DB.store = Math.random().toString(36).slice(2, 12); DB.gone = DB.gone || {}; }
   function save() {
+    DB.saved = Date.now(); if (APP.onSave) APP.onSave();
     try { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); }
     catch (e) { toast('Kayıt yapılamadı: depolama dolu olabilir. Lütfen yedek alın.', 4000); }
   }
   APP.db = function () { return DB; };
   APP.setDB = function (d) { DB = d; load2(); save(); };
-  function load2() { var d = defaultDB(); DB.settings = Object.assign({}, d.settings, DB.settings); DB.users.forEach(fixUser); }
+  function load2() { var d = defaultDB(); DB.settings = Object.assign({}, d.settings, DB.settings); DB.users.forEach(fixUser); DB.store = null; stamp(); }
   APP.save = save; APP.defaultUser = defaultUser; APP.fixUser = fixUser;
   APP.user = function () { return DB.users.filter(function (u) { return u.id === DB.activeUserId; })[0] || null; };
 

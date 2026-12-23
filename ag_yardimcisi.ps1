@@ -10,6 +10,12 @@ $ErrorActionPreference = 'Stop'
 [Threading.Thread]::CurrentThread.CurrentCulture = [Globalization.CultureInfo]::InvariantCulture
 if ($Anahtar -cnotmatch '^[0-9a-zA-Z]{8,64}$') { exit 1 }
 
+# Kullanici kayitlarinin dosyadaki kopyasi: surum ya da tarayici degisse de kullanicilar kaybolmasin.
+# Icerik sayfanin sikistirip base64url yaptigi metindir, burada acilmaz.
+$KAYIT = Join-Path $env:LOCALAPPDATA '10Parmak-Kayit'
+$MAXKAYIT = 6000000
+$parca = $null       # @{ no; n; sb } parca parca gelen kayit
+
 $RULE = '10 Parmak ag yarisi'
 $MAXP = 4            # en cok oyuncu
 $MAXBODY = 16384     # istek govdesi siniri (bayt)
@@ -175,6 +181,34 @@ function Forward([string]$ip, [string]$body) {
   } catch { 'err=ulasilamadi' } finally { $t.Close() }
 }
 
+function Read-Kayit {
+  foreach ($ad in 'kullanicilar.txt', 'kullanicilar.onceki.txt') {
+    try {
+      $y = Join-Path $KAYIT $ad
+      if (Test-Path -LiteralPath $y) { $s = [IO.File]::ReadAllText($y, $ascii).Trim(); if ($s.Length -le $MAXKAYIT -and $s -cmatch '^[A-Za-z0-9_-]+$') { return "ok=1`nd=$s" } }
+    } catch { }
+  }
+  'ok=1'
+}
+# Kayit 12000 harflik parcalarla gelir; sonuncusu gelince dosya tek adimda degistirilir, onceki kopya saklanir
+function Write-Kayit($f) {
+  $i = 0; $n = 0
+  if (-not [int]::TryParse("$($f['i'])", [ref]$i) -or -not [int]::TryParse("$($f['n'])", [ref]$n) -or $n -lt 1 -or $n -gt 500 -or -not $f['d']) { return 'err=istek' }
+  if ($i -eq 0) { $script:parca = @{ no = 0; n = $n; sb = (New-Object Text.StringBuilder) } }
+  $p = $script:parca
+  if (-not $p -or $p.no -ne $i -or $p.n -ne $n) { $script:parca = $null; return 'err=sira' }
+  [void]$p.sb.Append($f['d']); $p.no++
+  if ($p.no -lt $n) { return 'ok=1' }
+  $script:parca = $null
+  try {
+    [void][IO.Directory]::CreateDirectory($KAYIT)
+    $y = Join-Path $KAYIT 'kullanicilar.txt'; $yeni = Join-Path $KAYIT 'kullanicilar.yeni.txt'
+    [IO.File]::WriteAllText($yeni, $p.sb.ToString(), $ascii)
+    if (Test-Path -LiteralPath $y) { [IO.File]::Replace($yeni, $y, (Join-Path $KAYIT 'kullanicilar.onceki.txt')) } else { [IO.File]::Move($yeni, $y) }
+    'ok=1'
+  } catch { 'err=dosya' }
+}
+
 function Handle($c, [string]$path, [string]$body) {
   if ($c.lan) {   # baska bilgisayardan: yalnizca oda bilgisi ve esitleme
     if (-not $room) { Send-Reply $c 404 'err=yok'; return }
@@ -195,6 +229,8 @@ function Handle($c, [string]$path, [string]$body) {
       $script:lastPing = Now
       Send-Reply $c 200 ("ok=1`n" + ((@(Get-Lan) | ForEach-Object { "ip=$_" }) -join "`n"))
     }
+    'oku' { Send-Reply $c 200 (Read-Kayit) }
+    'yaz' { Send-Reply $c 200 (Write-Kayit $f) }
     'kapat' { Stop-Lan; Send-Reply $c 200 'ok=1' }
     'ara' { Start-Scan; Send-Reply $c 200 'ok=1' }
     'bulunan' {
