@@ -1,7 +1,12 @@
-﻿PS 5.1.20348.6016
-bos: ok=1
-yaz0: ok=1 yaz1: ok=1
-yaz0: ok=1 yaz1: ok=1
-oku uzunluk 12008 son=C
-kullanicilar.onceki.txt 12001
-kullanicilar.txt 12001
+﻿oturum: 2 explorer: 1 Microsoft Windows Server 2022 Datacenter
+Masaustune "10 Parmak" kisayolu kondu. 
+Masaustune "10 Parmak" kisayolu kondu. 
+kisayol: C:\Users\RUNNER~1\AppData\Local\Temp\on parmak\web\img\10parmak_simge.ico,0
+3-acik :: TextInputHost | Windows.UI.Core.CoreWindow | Windows Input Experience | kimlik=(0) | simge=(0) | komut=(0)
+3-acik :: hosted-compute-agent | ConsoleWindowClass | C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent | kimlik=(0) | simge=(0) | komut=(0)
+3-acik :: msedge | Chrome_WidgetWin_2 | Translate page from Turkish? | kimlik=(0) | simge=(0) | komut=(0)
+3-acik :: msedge | Chrome_WidgetWin_1 | 10 Parmak | kimlik=MSEdge._/C:/Users/runnk/web/index.html | simge=(0) | komut=(0)
+  WM_GETICON 0 = 590505
+  WM_GETICON 1 = 4194839
+  WM_GETICON 2 = 590505
+3-acik :: explorer | Progman | Program Manager | kimlik=(0) | simge=(0) | komut=(0)
