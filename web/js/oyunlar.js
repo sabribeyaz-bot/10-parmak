@@ -311,19 +311,46 @@
     var w; for (var i = 0; i < 12; i++) { w = next(); if (!items.some(function (x) { return x.w[0] === w[0]; })) return w; }
     return items.some(function (x) { return x.w === w; }) ? null : w;
   }
-  function freeX(w, items, busy) {
+  function freeX(w, items, busy, width) {
     for (var i = 0; i < 16; i++) {
-      var x = rnd(8, W - w - 8);
+      var x = rnd(8, (width || W) - w - 8);
       if (!items.some(function (o) { return busy(o) && x < o.x + o.width + 12 && x + w + 12 > o.x; })) return x;
     }
     return null;
+  }
+
+  // Düşen kelime ve balon çizimleri: tek kişilik oyunlar ve ağ yarışı ortak kullanır
+  var TILE = 21, BALLOONS = [['#ff9d92', '#cc140b'], ['#9cccff', '#0b4fc4'], ['#a6f09e', '#129b1b'], ['#ffe58a', '#e79a12'], ['#dcb6ff', '#7a3bb8']];
+  function balloonR(w) { return Math.max(22, w.length * 6.2 + 12); }
+  function drawGround() {
+    ctx.fillStyle = grad(GROUND, H, [[0, '#7d8fa8'], [1, '#4d5c74']]); ctx.fillRect(0, GROUND, W, H - GROUND);
+  }
+  function drawTile(it, cur) {
+    if (cur) { rr(it.x - 3, it.y - 3, it.width + 5, TILE + 5, 4); ctx.fillStyle = '#1d4fb8'; ctx.fill(); }
+    it.w.split('').forEach(function (c, j) { keycap(c, it.x + j * TILE, it.y, TILE - 1, j < it.n ? 'ok' : 'normal'); });
+  }
+  function drawClouds() {
+    ctx.fillStyle = 'rgba(255,255,255,.35)';
+    [[120, 60, 34], [420, 110, 44], [740, 50, 38]].forEach(function (c) { ctx.beginPath(); ctx.ellipse(c[0], c[1], c[2] * 1.8, c[2] * 0.45, 0, 0, 6.29); ctx.ellipse(c[0] + 14, c[1] - 12, c[2], c[2] * 0.5, 0, 0, 6.29); ctx.fill(); });
+  }
+  function drawBalloon(it, cur, t) {
+    var cx = it.x + it.r + (calm ? 0 : Math.sin(t * 1.4 + it.ph) * 4), cy = it.y;
+    ctx.strokeStyle = 'rgba(40,50,70,.55)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx, cy + it.r); ctx.quadraticCurveTo(cx + 5, cy + it.r + 12, cx, cy + it.r + 24); ctx.stroke();
+    var g = ctx.createRadialGradient(cx - it.r * 0.35, cy - it.r * 0.4, it.r * 0.1, cx, cy, it.r * 1.05); g.addColorStop(0, '#fff'); g.addColorStop(0.3, it.c[0]); g.addColorStop(1, it.c[1]);
+    ctx.beginPath(); ctx.ellipse(cx, cy, it.r, it.r * 1.08, 0, 0, 6.29); ctx.fillStyle = g; ctx.fill();
+    if (cur) { ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke(); }
+    if (it.heart) text('♥', cx, cy - it.r * 0.62, 13, '#fff');
+    var fs = it.w.length === 1 ? 22 : 15; ctx.font = 'bold ' + fs + 'px ' + FONT;
+    var tw = ctx.measureText(it.w).width, x0 = cx - tw / 2, a = it.w.slice(0, it.n);
+    rr(x0 - 5, cy - fs * 0.68, tw + 10, fs * 1.36, 4); ctx.fillStyle = 'rgba(255,255,255,.88)'; ctx.fill();
+    text(a, x0, cy + 1, fs, '#129b1b', 'left', true); text(it.w.slice(it.n), x0 + ctx.measureText(a).width, cy + 1, fs, '#111', 'left', true); return cx;
   }
 
   var MAKE = {};
 
   // ---------------------------------------------- 1) Düşen kelimeler
   MAKE.dusen = function () {
-    var T = new Targets(), list = buildWords(byInt(2, 3, 3, 4), byInt(3, 6, 8, 11)), next = bag(list), wait = 0, bricks = [], doneN = 0, S = 21, goal = GOAL.dusen(LV);
+    var T = new Targets(), list = buildWords(byInt(2, 3, 3, 4), byInt(3, 6, 8, 11)), next = bag(list), wait = 0, bricks = [], doneN = 0, S = TILE, goal = GOAL.dusen(LV);
     var gap = avgLen(list) * 60 / (rateOf(LV) * 0.85); // iki kelime arası (sn)
     function floor() { return GROUND - bricks.length * (S + 2); }
     return {
@@ -356,12 +383,11 @@
       info: function () { return doneN + (G.mixed ? '' : ' / ' + goal) + ' kelime'; },
       draw: function () {
         sky();
-        ctx.fillStyle = grad(GROUND, H, [[0, '#7d8fa8'], [1, '#4d5c74']]); ctx.fillRect(0, GROUND, W, H - GROUND);
+        drawGround();
         bricks.forEach(function (b, i) { var y = GROUND - (i + 1) * (S + 2) + 1; b.w.split('').forEach(function (c, j) { keycap(c, b.x + j * S, y, S - 1, 'miss'); }); });
         ctx.setLineDash([5, 5]); ctx.strokeStyle = 'rgba(180,0,0,.45)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, floor()); ctx.lineTo(W, floor()); ctx.stroke(); ctx.setLineDash([]);
         T.items.forEach(function (it) {
-          if (it === T.cur) { rr(it.x - 3, it.y - 3, it.width + 5, S + 5, 4); ctx.fillStyle = '#1d4fb8'; ctx.fill(); }
-          it.w.split('').forEach(function (c, j) { keycap(c, it.x + j * S, it.y, S - 1, j < it.n ? 'ok' : 'normal'); });
+          drawTile(it, it === T.cur);
         });
       }
     };
@@ -372,16 +398,15 @@
     var T = new Targets(), wait = 0, popped = 0, t = 0, goal = GOAL.balon(LV);
     var list = wholeSet() ? (LV <= 20 ? letters() : buildWords(byInt(1, 2, 3, 3), byInt(2, 4, 6, 8))) : (LV <= 20 ? letters() : []).concat(lessonWords(LV, LV <= 20 ? 5 : 9)), next = bag(list);
     var gap = Math.max(LV <= 20 ? at(LV, 1.9, 0.3, 0.3, 0.3) : 0, avgLen(list) * 60 / (rateOf(LV) * 0.85));
-    var COLORS = [['#ff9d92', '#cc140b'], ['#9cccff', '#0b4fc4'], ['#a6f09e', '#129b1b'], ['#ffe58a', '#e79a12'], ['#dcb6ff', '#7a3bb8']];
     return {
       lives: 5,
       update: function (dt) {
         t += dt; wait -= dt;
         if ((wait <= 0 || !T.items.length) && T.items.length < 10) {
-          var w = distinct(next, T.items), r = w && Math.max(22, w.length * 6.2 + 12), x = w && freeX(r * 2, T.items, function (o) { return o.y > H - 70; });
+          var w = distinct(next, T.items), r = w && balloonR(w), x = w && freeX(r * 2, T.items, function (o) { return o.y > H - 70; });
           if (w && x != null) {
             var heart = !G.mixed && G.lives < 5 && Math.random() < 0.12;
-            T.items.push({ w: w, n: 0, x: x, y: H - r, r: r, width: r * 2, heart: heart, c: heart ? ['#ffb3c8', '#d81b60'] : pick(COLORS), ph: rnd(0, 6), left: function () { return this.y; } });
+            T.items.push({ w: w, n: 0, x: x, y: H - r, r: r, width: r * 2, heart: heart, c: heart ? ['#ffb3c8', '#d81b60'] : pick(BALLOONS), ph: rnd(0, 6), left: function () { return this.y; } });
             wait = gap / ramp(popped, goal);
           } else wait = 0.25;
         }
@@ -403,19 +428,9 @@
       info: function () { return popped + (G.mixed ? '' : ' / ' + goal) + ' balon'; },
       draw: function () {
         sky();
-        ctx.fillStyle = 'rgba(255,255,255,.35)';
-        [[120, 60, 34], [420, 110, 44], [740, 50, 38]].forEach(function (c) { ctx.beginPath(); ctx.ellipse(c[0], c[1], c[2] * 1.8, c[2] * 0.45, 0, 0, 6.29); ctx.ellipse(c[0] + 14, c[1] - 12, c[2], c[2] * 0.5, 0, 0, 6.29); ctx.fill(); });
+        drawClouds();
         T.items.forEach(function (it) {
-          var cx = it.x + it.r + (calm ? 0 : Math.sin(t * 1.4 + it.ph) * 4), cy = it.y;
-          ctx.strokeStyle = 'rgba(40,50,70,.55)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx, cy + it.r); ctx.quadraticCurveTo(cx + 5, cy + it.r + 12, cx, cy + it.r + 24); ctx.stroke();
-          var g = ctx.createRadialGradient(cx - it.r * 0.35, cy - it.r * 0.4, it.r * 0.1, cx, cy, it.r * 1.05); g.addColorStop(0, '#fff'); g.addColorStop(0.3, it.c[0]); g.addColorStop(1, it.c[1]);
-          ctx.beginPath(); ctx.ellipse(cx, cy, it.r, it.r * 1.08, 0, 0, 6.29); ctx.fillStyle = g; ctx.fill();
-          if (it === T.cur) { ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke(); }
-          if (it.heart) text('♥', cx, cy - it.r * 0.62, 13, '#fff');
-          var fs = it.w.length === 1 ? 22 : 15; ctx.font = 'bold ' + fs + 'px ' + FONT;
-          var tw = ctx.measureText(it.w).width, x0 = cx - tw / 2, a = it.w.slice(0, it.n);
-          rr(x0 - 5, cy - fs * 0.68, tw + 10, fs * 1.36, 4); ctx.fillStyle = 'rgba(255,255,255,.88)'; ctx.fill();
-          text(a, x0, cy + 1, fs, '#129b1b', 'left', true); text(it.w.slice(it.n), x0 + ctx.measureText(a).width, cy + 1, fs, '#111', 'left', true);
+          drawBalloon(it, it === T.cur, t);
         });
       }
     };
@@ -477,6 +492,20 @@
     if (LV > 80 && Math.random() < by(0, 0, 0.1, 0.25)) w += pick([',', '.', ',', '.', '?']);
     return w;
   }
+  // Ağ yarışında herkesin aynı anda göreceği kelimeler ya da balonlar. İlk satır hız (piksel/sn),
+  // sonraki her satır "kelime an yer": an saniyenin onda biri, yer soldan piksel
+  function targetList(kind, n, count, players, width) {
+    LV = n; var fall = kind === 'dusen', list = fall || LV > 20 ? buildWords(byInt(2, 3, 3, 4), byInt(3, 6, 8, 9)) : letters().concat(wholeSet() ? [] : lessonWords(LV, 5));
+    if (!fall) { var short = list.filter(function (w) { return w.length < 10; }); if (short.length > 3) list = short; }
+    var next = bag(list), v = fall ? by(17, 22, 27, 34) : by(24, 28, 33, 40), gap = Math.max(0.6, avgLen(list) * 60 / (rateOf(LV) * 0.85) / players);
+    var out = [], t = 0, stay = H / v;
+    for (var i = 0; i < 4000 && out.length < count; i++) {
+      var on = out.filter(function (o) { return t - o.t < stay; }), w = on.length < 12 && distinct(next, on), size = w && (fall ? w.length * TILE : balloonR(w) * 2);
+      var x = w && freeX(size, on, function (o) { return (t - o.t) * v < (fall ? 34 : 90); }, width);
+      if (w && x != null) { out.push({ w: w, t: t, x: x, width: size }); t += out.length < 5 ? 0.5 : gap; } else t += 0.3;
+    }
+    return [v].concat(out.map(function (o) { return o.w + ' ' + Math.round(o.t * 10) + ' ' + Math.round(o.x); })).join('\n');
+  }
   function streamText(n, len) { // ağ yarışı metni: n. seviyeye göre yaklaşık len karakter
     LV = n; var st = new Stream(byInt(2, 3, 3, 3), byInt(4, 7, 9, 13)), s = st.s;
     while (s.length < len) s += ' ' + new Stream(byInt(2, 3, 3, 3), byInt(4, 7, 9, 13)).s;
@@ -508,8 +537,12 @@
     return [this.s.slice(a, this.i), this.s.slice(this.i, b)];
   };
 
-  function car(x, y, body, name, dist, label) { // label: sol üstte araba adının yanında yazan (yoksa metre)
-    var off = x < 170 || x > W - 80, cx = Math.max(170, Math.min(W - 80, x));
+  // name: arabanın üstünde yazan ad; label: şeridin solunda yazan (yoksa metre); lane: şerit yüksekliği, dar şeritte araba küçülür
+  function car(x, y, body, name, dist, label, lane) {
+    var off = x < 170 || x > W - 80, cx = Math.max(170, Math.min(W - 80, x)), k = Math.min(1, (lane - 17) / 34), base = y + lane / 2 - 2;
+    text(label || Math.round(dist) + ' m', 12, y, 12, '#fff', 'left', true);
+    ctx.font = 'bold 11px ' + FONT; var tw = ctx.measureText(name).width + 12, ty = base - 34 * k - 13;
+    ctx.save(); ctx.translate(cx, base - 17 * k); ctx.scale(k, k); ctx.translate(-cx, -y);
     ctx.globalAlpha = off ? 0.55 : 1;
     ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(cx, y + 15, 38, 5, 0, 0, 6.29); ctx.fill();
     ctx.fillStyle = grad(y - 14, y + 12, [[0, '#fff'], [0.25, body[0]], [1, body[1]]]);
@@ -519,8 +552,9 @@
       ctx.fillStyle = '#1c2129'; ctx.beginPath(); ctx.arc(wx, y + 10, 7, 0, 6.29); ctx.fill(); ctx.fillStyle = '#c9d1dc'; ctx.beginPath(); ctx.arc(wx, y + 10, 3.2, 0, 6.29); ctx.fill();
       ctx.strokeStyle = '#555'; ctx.lineWidth = 1; var a = dist / 7; ctx.beginPath(); ctx.moveTo(wx - Math.cos(a) * 3, y + 10 - Math.sin(a) * 3); ctx.lineTo(wx + Math.cos(a) * 3, y + 10 + Math.sin(a) * 3); ctx.stroke();
     });
-    ctx.globalAlpha = 1;
-    text(name + '  ' + (label || Math.round(dist) + ' m'), 12, y - 8, 11, '#fff', 'left');
+    ctx.restore(); ctx.globalAlpha = 1;
+    rr(cx - tw / 2, ty, tw, 13, 4); ctx.fillStyle = 'rgba(15,23,42,.88)'; ctx.fill(); ctx.strokeStyle = body[0]; ctx.lineWidth = 1; ctx.stroke();
+    text(name, cx, ty + 7, 11, body[0], 'center', true);
   }
 
   function road(scroll) {
@@ -554,9 +588,9 @@
         var lanes = rec ? 3 : 2, lh = (H - 146) / lanes;
         for (var l = 1; l < lanes; l++) for (var dx = -(scroll % 60); dx < W; dx += 60) ctx.fillRect(dx, 145 + lh * l, 30, 2);
         var me = 420;
-        car(me + (rival - pos) * 6, 145 + lh * 0.5, ['#9cccff', '#0b4fc4'], 'Rakip', rival);
-        car(me, 145 + lh * 1.5, ['#ff9d92', '#cc140b'], 'Siz', pos);
-        if (rec) car(me + (ghost - pos) * 6, 145 + lh * 2.5, ['#ffe58a', '#e79a12'], 'Rekorunuz', ghost);
+        car(me + (rival - pos) * 6, 145 + lh * 0.5, ['#9cccff', '#0b4fc4'], 'Rakip', rival, null, lh);
+        car(me, 145 + lh * 1.5, ['#ff9d92', '#cc140b'], 'Siz', pos, null, lh);
+        if (rec) car(me + (ghost - pos) * 6, 145 + lh * 2.5, ['#ffe58a', '#e79a12'], 'Rekorunuz', ghost, null, lh);
         st.draw(44, 24);
       }
     };
@@ -878,7 +912,8 @@
   APP.openGames = openMenu;
   // Ağ yarışı (agyaris.js) oyun ekranını, klavyeyi ve çizimleri buradan kullanır
   APP.KIT = {
-    W: W, H: H, Wall: Wall, wallTexts: wallTexts, ink: inkOnSky, MY: MY, HIS: HIS, Stream: Stream, streamText: streamText, car: car, road: road, sky: sky, text: text, gdata: gdata, reached: function () { return reachedLesson(APP.user()); }, levelName: levelName, acc: acc,
+    W: W, H: H, Wall: Wall, wallTexts: wallTexts, ink: inkOnSky, MY: MY, HIS: HIS, Stream: Stream, streamText: streamText, targetList: targetList, Targets: Targets, TILE: TILE, GROUND: GROUND, balloonR: balloonR, BALLOONS: BALLOONS, drawTile: drawTile, drawBalloon: drawBalloon, drawGround: drawGround, drawClouds: drawClouds,
+    burst: burst, floatText: floatText, rr: rr, car: car, road: road, sky: sky, text: text, gdata: gdata, reached: function () { return reachedLesson(APP.user()); }, levelName: levelName, acc: acc,
     lessonWords: lessonWords, allLetters: allLetters, wordsFor: wordsFor, // piyano.js
     view: view1, close: function () { G = null; },
     ctx: function () { return ctx; },

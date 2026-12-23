@@ -1,4 +1,5 @@
-// 10 Parmak — Ağda yarış: aynı yerel ağdaki 2-4 bilgisayar aynı metni yazarak (araba yarışı) ya da aynı duvarı yıkarak yarışır.
+// 10 Parmak — Ağda yarış: aynı yerel ağdaki 2-4 bilgisayar aynı metni yazarak (araba yarışı), aynı duvarı yıkarak
+// ya da aynı kelimeleri ve balonları kapışarak yarışır.
 // Bilgisayarlar arası bağlantıyı ag_yardimcisi.ps1 kurar ("10 Parmak.cmd" başlatır); bu dosya
 // yalnızca kendi bilgisayarındaki yardımcıyla (127.0.0.1) konuşur. İnternet gerekmez.
 // Yarışı kuran sayfa "meta" bilgisini (durum, metin, başlangıç anı, sonuç) yazar; her oyuncu kendi durumunu gönderir.
@@ -7,7 +8,11 @@
   var APP = window.APP, $ = APP.$, $$ = APP.$$, esc = APP.esc, K = APP.KIT;
   var MAX = 4;
   var COLORS = [['#ff9d92', '#cc140b'], ['#9cccff', '#0b4fc4'], ['#a6f09e', '#129b1b'], ['#ffe58a', '#e79a12']];
-  var KINDS = { yaris: 'Araba yarışı', duvar: 'Duvar yık' };
+  var KINDS = { yaris: 'Araba yarışı', duvar: 'Duvar yık', dusen: 'Düşen kelimeler', balon: 'Balon patlat' };
+  var COUNTS = { 120: 20, 240: 35, 420: 55 }; // kapışılan kelime ya da balon sayısı
+  var VER = 2; // kapışma oyunları için gereken sürüm; 1.9 ve öncesi göndermez
+  function catching(g) { return g === 'dusen' || g === 'balon'; }
+  function old(p) { return p.v < VER; }
   var BRICKS = { 120: 70, 240: 110, 420: 160 }; // duvardaki yaklaşık tuğla (harf) sayısı
   var LENS = { 120: 'Kısa', 240: 'Orta', 420: 'Uzun' };
   var ERR = {
@@ -51,12 +56,12 @@
   function num(v, a, b) { v = +v; return v >= a && v <= b ? v : a; }
   function cleanPlayer(d) {
     if (!d || typeof d !== 'object') return null;
-    return { n: String(d.n || 'Oyuncu').slice(0, 20), i: num(d.i, 0, 5000), e: num(d.e, 0, 99999), f: num(d.f, 0, 36e5), rn: num(d.rn, 0, 1e6), b: Array.isArray(d.b) ? d.b.slice(0, 16).map(function (v) { return Math.round(num(v, 0, 100)); }) : [], kb: String(d.kb || '').slice(0, 2) };
+    return { n: String(d.n || 'Oyuncu').slice(0, 20), i: num(d.i, 0, 5000), e: num(d.e, 0, 99999), f: num(d.f, 0, 36e5), rn: num(d.rn, 0, 1e6), v: num(d.v, 0, 99), c: /^([0-9a-z]{6})*$/.test(d.c || '') ? String(d.c || '').slice(0, 480) : '', t: num(d.t, 0, 99), s: num(d.s, 0, 99999), w: num(d.w, 0, 99), b: Array.isArray(d.b) ? d.b.slice(0, 16).map(function (v) { return Math.round(num(v, 0, 100)); }) : [], kb: String(d.kb || '').slice(0, 2) };
   }
   function cleanMeta(m) {
     if (!m || ['oda', 'yaris', 'sonuc'].indexOf(m.st) < 0) return null;
     return {
-      st: m.st, g: KINDS[m.g] ? m.g : 'yaris', rn: num(m.rn, 0, 1e6), n: Math.round(num(m.n, 1, 99)), len: LENS[m.len] ? +m.len : 240, text: String(m.text || '').slice(0, 1500), at: num(m.at, 0, 1e13),
+      st: m.st, g: KINDS[m.g] ? m.g : 'yaris', rn: num(m.rn, 0, 1e6), n: Math.round(num(m.n, 1, 99)), len: LENS[m.len] ? +m.len : 240, text: String(m.text || '').slice(0, 4000), at: num(m.at, 0, 1e13), sh: num(m.sh, 0, 1e7),
       ids: Array.isArray(m.ids) ? m.ids.slice(0, MAX).map(String) : [],
       res: Array.isArray(m.res) ? m.res.slice(0, MAX).map(function (r) { var c = cleanPlayer(r) || cleanPlayer({}); c.id = String(r && r.id); return c; }) : []
     };
@@ -64,8 +69,8 @@
   function enter(host, ip) {
     var u = APP.user();
     R = { host: host, ip: ip, id: rid(10), key: rid(20), off: 0, rtt: [], fails: 0, players: {}, rn: 0, race: null, joined: host,
-      my: { n: u.name.slice(0, 20), i: 0, e: 0, f: 0, rn: 0, b: [], kb: u.layout === 'f' ? 'F' : 'Q' },
-      meta: host ? { st: 'oda', g: 'yaris', rn: 0, n: K.reached(), len: 240, text: '', at: 0, ids: [], res: [] } : null };
+      my: { n: u.name.slice(0, 20), i: 0, e: 0, f: 0, rn: 0, b: [], c: '', t: 0, v: VER, kb: u.layout === 'f' ? 'F' : 'Q' },
+      meta: host ? { st: 'oda', g: 'yaris', rn: 0, n: K.reached(), len: 240, text: '', at: 0, sh: 0, ids: [], res: [] } : null };
     schedule(0);
   }
   function schedule(ms) { clearTimeout(timer); timer = setTimeout(sync, ms); }
@@ -113,12 +118,13 @@
   // ------------------------------------------------------------------ yarışı kuranın görevi
   function begin() {
     var ids = Object.keys(R.players).slice(0, MAX), m = R.meta;
-    if (ids.length < 2) return;
-    m.text = m.g === 'duvar' ? K.wallTexts(m.n, BRICKS[m.len]).join('\n') : K.streamText(m.n, m.len); m.rn++; m.at = Math.round(hostNow() + 5500); m.ids = ids; m.res = []; m.st = 'yaris';
+    if (ids.length < 2 || catching(m.g) && ids.some(function (id) { return old(R.players[id]); })) return;
+    m.sh = 0; m.text = catching(m.g) ? K.targetList(m.g, m.n, COUNTS[m.len], ids.length, FIELD) : m.g === 'duvar' ? K.wallTexts(m.n, BRICKS[m.len]).join('\n') : K.streamText(m.n, m.len); m.rn++; m.at = Math.round(hostNow() + 5500); m.ids = ids; m.res = []; m.st = 'yaris';
     R.last = {}; ids.forEach(function (id) { R.last[id] = R.players[id]; });
     onState(); schedule(0);
   }
   function referee() {
+    if (catching(R.meta.g)) { refereeCatch(); return; }
     var m = R.meta, first = Infinity, waiting = 0, now = hostNow() - m.at;
     m.ids.forEach(function (id) {
       var p = R.players[id]; if (p && p.rn === m.rn) R.last[id] = p; // ayrılan oyuncunun son durumu saklanır
@@ -130,6 +136,18 @@
       m.res = m.ids.map(function (id) { var l = R.last[id], ok = l.rn === m.rn; return { id: id, n: l.n, kb: l.kb, i: ok ? l.i : 0, e: ok ? l.e : 0, f: ok ? l.f : 0 }; }).sort(rank);
       m.st = 'sonuc';
     }
+  }
+  // Kapışma: her kelime ya da balon, onu en erken bitirenindir. Hepsi bitince ya da tek kişi kalınca yarış kapanır.
+  function refereeCatch() {
+    var m = R.meta, race = R.race, el = hostNow() - m.at; if (!race || !race.own || el < 0) return;
+    m.ids.forEach(function (id) { var p = R.players[id]; if (p && p.rn === m.rn) R.last[id] = p; });
+    race.own.settle(); var open = race.own.open(el), here = m.ids.filter(function (id) { return R.players[id]; }).length;
+    if (open.now) race.clear = 0;
+    else if (open.next == null) race.clear = race.clear || el; // son kelimeyi aynı anda bitirenin bilgisi de gelsin
+    else if (open.next - el > 900) m.sh = Math.round(m.sh + open.next - el - 700); // ekran boş: sıradakiler herkese birlikte öne alınır
+    if (here > 1 && !(race.clear && el - race.clear > 1300)) return;
+    m.res = m.ids.map(function (id) { var l = R.last[id], ok = l.rn === m.rn, s = race.own.scoreOf(id); return { id: id, n: l.n, kb: l.kb, i: ok ? l.i : 0, e: ok ? l.e : 0, f: 0, s: s.s, w: s.w }; }).sort(function (a, b) { return b.s - a.s || b.w - a.w || a.e - b.e; });
+    m.st = 'sonuc';
   }
   function rank(a, b) { return (a.f || Infinity) - (b.f || Infinity) || b.i - a.i || 0; }
 
@@ -162,9 +180,86 @@
       }
     };
   }
+  // Düşen kelimeler ve balonlar: herkes aynı hedefleri aynı yerde görür, önce bitiren puanı alır
+  var FIELD = 752; // oyun alanının genişliği; sağında puan tablosu var
+  function catchGame(m, race, H) {
+    var fall = m.g === 'dusen', lines = m.text.split('\n'), v = Math.max(5, +lines[0] || 25), T = new K.Targets(), seen = {}, lost = null, now = 0, what = fall ? 'kelime' : 'balon';
+    var all = lines.slice(1).map(function (l, k) {
+      var a = l.split(' '), w = a[0], r = K.balloonR(w), it = { k: k, w: w, n: 0, at: a[1] * 100, x: +a[2], y: 0, r: r, width: fall ? w.length * K.TILE : r * 2, c: K.BALLOONS[k % K.BALLOONS.length], ph: k, owner: null };
+      it.stay = (fall ? K.GROUND - K.TILE : K.H) / v * 1000; it.left = function () { return it.at; }; return it;
+    });
+    m.ids.forEach(function (id) { seen[id] = ''; });
+    function claim(id, k) { for (var i = 0; i < seen[id].length; i += 6) if (parseInt(seen[id].substr(i, 2), 36) === k) return parseInt(seen[id].substr(i + 2, 4), 36); return Infinity; }
+    function mid(it) { return [Math.min(FIELD - 60, it.x + it.width / 2), Math.max(30, Math.min(K.H - 30, it.y))]; }
+    // Hedefin sahibi: en küçük süre; eşitlikte yarışçı sırası
+    function settle() {
+      m.ids.forEach(function (id) { var p = H.info(id); if (p && p.c.length > seen[id].length) seen[id] = p.c; });
+      all.forEach(function (it) {
+        var best = null, t = Infinity; m.ids.forEach(function (id) { var x = claim(id, it.k); if (x < t) { t = x; best = id; } });
+        if (best === it.owner) return;
+        var had = it.owner; it.owner = best; var p = mid(it), i = m.ids.indexOf(best), me = R && best === R.id;
+        K.burst(p[0], p[1], COLORS[i][1]);
+        K.floatText(me ? '+' + it.w.length * 10 : H.names[best].slice(0, 14) + (R && had === R.id ? ' sizden önce yazdı' : ' aldı'), p[0], p[1], COLORS[i][1]);
+        if (!me) APP.SND.key();
+      });
+    }
+    function scoreOf(id) { var o = { s: 0, w: 0 }; all.forEach(function (it) { if (it.owner === id) { o.s += it.w.length * 10; o.w++; } }); return o; }
+    return {
+      title: KINDS[m.g], unit: 'puan', how: 'Herkes aynı ' + (fall ? 'kelimeleri' : 'balonları') + ' görür. Önce yazıp bitiren puanı alır, her harf 10 puan.',
+      score: function () { return R ? scoreOf(R.id).s : 0; }, scoreOf: scoreOf,
+      // Ekranda hedef var mı, sıradaki ne zaman gelecek (yarış saatiyle ms)
+      open: function (el) {
+        var o = { now: false, next: null };
+        all.forEach(function (it) { if (it.owner) return; var at = it.at - (R ? R.meta.sh : 0); if (el < at) { if (o.next == null) o.next = at; } else if (el < at + it.stay) o.now = true; });
+        return o;
+      },
+      settle: settle,
+      step: function (el) {
+        now = el; settle();
+        T.items = all.filter(function (it) {
+          var age = el - it.at + (R ? R.meta.sh : 0); it.y = fall ? age / 1000 * v : K.H - it.r - age / 1000 * v;
+          return !it.owner && age >= 0 && age < it.stay;
+        });
+        if (T.cur && T.items.indexOf(T.cur) < 0) { lost = { s: T.cur.w.slice(T.cur.n), until: el + 900 }; T.cur = null; }
+        if (R) R.my.t = T.cur ? T.cur.k + 1 : 0;
+      },
+      key: function (ch) {
+        // Yazarken elinizden giden kelimenin kalan harfleri yanlış sayılmaz
+        if (!T.cur && lost) { if (now < lost.until && lost.s[0] === ch) { lost.s = lost.s.slice(1); return; } lost = null; }
+        T.key(ch, function (it) {
+          R.my.c += ('0' + it.k.toString(36)).slice(-2) + ('000' + Math.max(0, Math.round(hostNow() - m.at)).toString(36)).slice(-4);
+          APP.SND.pop(); settle(); schedule(0);
+        });
+        R.my.i = race.G.hits; R.my.t = T.cur ? T.cur.k + 1 : 0;
+      },
+      back: function () { T.back(); }, hint: function () { return T.hint(); }, typed: function () { return T.typed(); },
+      info: function () { return all.filter(function (it) { return !it.owner && now < it.at - (R ? R.meta.sh : 0) + it.stay; }).length + ' ' + what + ' kaldı'; },
+      draw: function () {
+        var c = K.ctx(), n = m.ids.length; K.sky(); if (fall) K.drawGround(); else K.drawClouds();
+        T.items.forEach(function (it) {
+          var cx = fall ? K.drawTile(it, it === T.cur) : K.drawBalloon(it, it === T.cur, now / 1000);
+          // Rakibin o an yazdığı hedef, onun renginde çerçevelenir
+          m.ids.forEach(function (id, i) {
+            var p = R && id !== R.id && H.info(id); if (!p || p.t !== it.k + 1) return;
+            c.strokeStyle = COLORS[i][1]; c.lineWidth = 3; if (fall) K.rr(it.x - 5 - i, it.y - 5 - i, it.width + 9 + 2 * i, K.TILE + 9 + 2 * i, 5); else { c.beginPath(); c.arc(cx, it.y, it.r * 1.08 + 4 + i * 2, 0, 6.29); } c.stroke();
+          });
+        });
+        c.fillStyle = 'rgba(15,23,42,.86)'; c.fillRect(FIELD, 0, K.W - FIELD, K.H);
+        var top = Math.max.apply(null, m.ids.map(function (id) { return scoreOf(id).s; }));
+        m.ids.forEach(function (id, i) {
+          var y = 8 + i * 72, s = scoreOf(id), me = R && id === R.id, gone = R && !me && !R.players[id];
+          K.rr(FIELD + 8, y, K.W - FIELD - 16, 66, 7); c.fillStyle = me ? 'rgba(255,255,255,.2)' : 'rgba(255,255,255,.07)'; c.fill();
+          c.fillStyle = COLORS[i][1]; c.fillRect(FIELD + 8, y + 8, 5, 50);
+          K.text(H.names[id].slice(0, me ? 12 : 18) + (me ? ' (siz)' : ''), FIELD + 22, y + 16, 13, COLORS[i][0], 'left', true);
+          K.text(String(s.s) + (top && s.s === top ? ' ★' : ''), FIELD + 22, y + 43, 25, '#fff', 'left', true);
+          K.text(gone ? 'ayrıldı' : s.w + ' ' + what, K.W - 16, y + 47, 12, '#cbd5e1', 'right');
+        });
+      }
+    };
+  }
   function startRace() {
     var m = R.meta, st = new K.Stream(0, 0, m.text), len = m.text.length, shown = {}, G, names = {};
-    R.rn = m.rn; R.my.rn = m.rn; R.my.i = R.my.e = R.my.f = 0; R.my.b = [];
+    R.rn = m.rn; R.my.rn = m.rn; R.my.i = R.my.e = R.my.f = 0; R.my.b = []; R.my.c = ''; R.my.t = 0;
     var race = R.race = { rn: m.rn, shown: false, len: len };
     m.ids.forEach(function (id) { shown[id] = 0; names[id] = (R.players[id] || R.my).n; });
     function info(id) { var p = id === R.id ? R.my : R.players[id]; return p && p.rn === m.rn ? p : null; }
@@ -172,7 +267,8 @@
     var last = performance.now(), lastCount = 9;
     function finish() { R.my.f = Math.max(1, Math.round(hostNow() - m.at)); APP.SND.done(true); schedule(0); }
     APP.DUVAR.reset(); APP.DUVAR.use(K.ctx(), 1, false);
-    var wall = m.g === 'duvar' && wallGame(m, race, { info: info, place: place, names: names, finish: finish });
+    var H = { info: info, place: place, names: names, finish: finish };
+    var own = race.own = m.g === 'duvar' ? wallGame(m, race, H) : catching(m.g) ? catchGame(m, race, H) : null;
     $('#net-over').classList.add('hidden');
     var game = {
       stream: st, won: function () { return !!race.won; }, score: function () { return st.i * 2; },
@@ -184,6 +280,7 @@
           if (Math.ceil(G.count) < lastCount) { lastCount = Math.ceil(G.count); APP.SND.key(); }
           if (el >= 0) { G.state = 'run'; APP.SND.pop(); }
         }
+        if (own && own.step && G.state === 'run') own.step(el);
         if (G.state === 'run') G.t = R.my.f ? R.my.f / 1000 : Math.max(0, el / 1000);
         m.ids.forEach(function (id) { var p = info(id), to = (p ? p.i : 0) / len; shown[id] += (to - shown[id]) * Math.min(1, dt * 7); });
       },
@@ -203,15 +300,15 @@
           var p = info(id), me = R && id === R.id, y = 145 + lh * (i + 0.5);
           if (me) { c.fillStyle = 'rgba(255,255,255,.13)'; c.fillRect(0, 146 + lh * i, K.W, lh - 1); }
           var state = p && p.f ? '🏁 ' + sec(p.f) : R && !me && !R.players[id] ? 'ayrıldı' : '%' + Math.floor((p ? p.i : 0) / len * 100);
-          K.car(x0 + (x1 - x0) * shown[id], y, COLORS[i], (me ? '► ' : '') + names[id].slice(0, 13), shown[id] * len * 2, state);
+          K.car(x0 + (x1 - x0) * shown[id], y, COLORS[i], names[id] + (me ? ' (siz)' : ''), shown[id] * len * 2, state, lh);
         });
         st.draw(44, 24);
         if (R && R.my.f) K.text('Bitirdiniz! ' + place() + '. sıradasınız. Diğerleri bekleniyor…', K.W / 2, 96, 16, document.body.classList.contains('dark') ? '#fff' : '#0b3fa8', 'center', true);
       }
     };
-    if (wall) { // sayaç, süre ve sıra ortak; yazma ve çizim duvarın
-      delete game.stream; Object.assign(game, wall);
-      game.key = function (ch) { if (!R || R.my.f) return; wall.key(ch); R.my.e = G.errs; };
+    if (own) { // sayaç, süre ve sıra ortak; yazma ve çizim oyunun kendisinin
+      delete game.stream; Object.assign(game, own);
+      game.key = function (ch) { if (!R || R.my.f) return; own.key(ch); R.my.e = G.errs; };
     }
     G = K.start(game, 'Ağda yarış • ' + KINDS[m.g] + ' • ' + K.levelName(m.n));
     race.G = G;
@@ -220,10 +317,12 @@
   function results() {
     var m = R.meta, race = R.race, mine = -1; race.shown = true;
     m.res.forEach(function (r, i) { if (r.id === R.id) mine = i; });
-    race.won = mine === 0 && m.res[0].f > 0; race.G.state = 'over';
+    var duel = catching(m.g); if (duel) race.own.settle();
+    race.won = mine === 0 && (duel ? m.res[0].s : m.res[0].f) > 0; race.G.state = 'over';
     var fresh = K.finished(race.won);
-    $('#net-over-title').textContent = race.won ? 'Yarışı kazandınız!' : m.res[0] && m.res[0].f ? m.res[0].n + ' kazandı' + (mine > 0 ? ', siz ' + (mine + 1) + '. oldunuz' : '') : 'Yarış bitti';
-    $('#net-over-rows').innerHTML = '<table class="nres"><tr><th>Sıra</th><th>Oyuncu</th><th>Süre</th><th>Hız</th><th>Doğruluk</th><th>Klavye</th></tr>' + m.res.map(function (r, i) {
+    $('#net-over-title').textContent = race.won ? 'Yarışı kazandınız!' : m.res[0] && (duel ? m.res[0].s : m.res[0].f) ? m.res[0].n + ' kazandı' + (mine > 0 ? ', siz ' + (mine + 1) + '. oldunuz' : '') : 'Yarış bitti';
+    $('#net-over-rows').innerHTML = '<table class="nres"><tr><th>Sıra</th><th>Oyuncu</th>' + (duel ? '<th>Puan</th><th>' + (m.g === 'dusen' ? 'Kelime' : 'Balon') + '</th>' : '<th>Süre</th><th>Hız</th>') + '<th>Doğruluk</th><th>Klavye</th></tr>' + m.res.map(function (r, i) {
+      if (duel) return '<tr' + (i === mine ? ' class="me"' : '') + '><td>' + (i + 1) + '.</td><td>' + esc(r.n) + '</td><td>' + r.s + '</td><td>' + r.w + '</td><td>%' + (r.i + r.e ? Math.round(r.i / (r.i + r.e) * 100) : 0) + '</td><td>' + esc(r.kb) + '</td></tr>';
       return '<tr' + (i === mine ? ' class="me"' : '') + '><td>' + (i + 1) + '.</td><td>' + esc(r.n) + '</td><td>' + (r.f ? sec(r.f) : 'bitiremedi (%' + Math.floor(r.i / race.len * 100) + ')') + '</td><td>' + (r.f ? Math.round(race.len / r.f * 60000) + ' kar/dk' : '—') + '</td><td>%' + (r.i + r.e ? Math.round(r.i / (r.i + r.e) * 100) : 0) + '</td><td>' + esc(r.kb) + '</td></tr>';
     }).join('') + '</table>' + (fresh.length ? '<div class="go-badges">Yeni rozet: <b>' + fresh.map(esc).join(', ') + '</b></div>' : '');
     $('#net-over').classList.remove('hidden');
@@ -252,7 +351,7 @@
       body.className = '';
       body.innerHTML = '<div class="np"><h4>Yarış kur</h4><p>Bir kişi yarışı kurar, diğerleri kendi bilgisayarlarından katılır. En az 2, en çok 4 kişi yarışır.</p>' +
         '<p>İlk seferde Windows izin sorabilir: <b>Evet</b> deyin. Bu izin yalnızca bu programın yarış kapısını, yalnızca kendi ağınızdaki bilgisayarlara açar.</p>' +
-        '<button class="txtbtn big go" id="net-host">Yarış kur</button><p><small>' + (g.races ? 'Şimdiye kadar ' + g.races + ' ağ yarışına katıldınız, ' + g.wins + ' kez birinci oldunuz.' : 'Diğer bilgisayarlarda da 10 Parmak 1.8 kurulu ve açık olmalı.') + '</small></p></div>' +
+        '<button class="txtbtn big go" id="net-host">Yarış kur</button><p><small>' + (g.races ? 'Şimdiye kadar ' + g.races + ' ağ yarışına katıldınız, ' + g.wins + ' kez birinci oldunuz.' : 'Diğer bilgisayarlarda da 10 Parmak 2.0 kurulu ve açık olmalı.') + '</small></p></div>' +
         '<div class="np"><h4>Yarışa katıl</h4><p id="net-scan"></p><div id="net-rooms"></div><button class="txtbtn" id="net-rescan" style="align-self:flex-start">Yeniden ara</button>' +
         '<p style="margin-top:auto"><small>Listede çıkmazsa yarışı kuranın ekranında yazan adresi girin:</small></p><div class="nrow"><input type="text" id="net-ip" maxlength="15" placeholder="192.168.1.34" aria-label="Yarış adresi"><button class="txtbtn" id="net-join">Katıl</button></div></div>';
       $('#net-host').addEventListener('click', host); $('#net-rescan').addEventListener('click', search);
@@ -297,18 +396,19 @@
   }
   function renderRoom() {
     var m = R.meta; if (!m) return;
-    var ids = Object.keys(R.players), key = JSON.stringify([ids.map(function (i) { return R.players[i].n + R.players[i].kb; }), m.st, m.g, m.n, m.len, R.host]);
+    var ids = Object.keys(R.players), key = JSON.stringify([ids.map(function (i) { return R.players[i].n + R.players[i].kb + R.players[i].v; }), m.st, m.g, m.n, m.len, R.host]);
     if (key === shownKey) return; shownKey = key;
     var seats = ''; for (var i = 0; i < MAX; i++) {
       var p = R.players[ids[i]];
       seats += p ? '<div class="nseat"><i style="background:' + COLORS[i][1] + '"></i><b>' + esc(p.n) + '</b>' + (ids[i] === R.id ? ' (siz)' : '') + '<small>' + esc(p.kb) + ' klavye</small></div>' : '<div class="nseat empty"><i></i>Boş yer</div>';
     }
-    var busy = m.st !== 'oda', lens = Object.keys(LENS), size = function (l) { return LENS[l] + ' (' + (m.g === 'duvar' ? BRICKS[l] + ' tuğla' : l + ' harf') + ')'; }, sizeName = m.g === 'duvar' ? 'Duvar: ' : 'Metin: ';
+    var busy = m.st !== 'oda', lens = Object.keys(LENS), size = function (l) { return LENS[l] + ' (' + (m.g === 'duvar' ? BRICKS[l] + ' tuğla' : catching(m.g) ? COUNTS[l] + (m.g === 'dusen' ? ' kelime' : ' balon') : l + ' harf') + ')'; }, sizeName = m.g === 'duvar' ? 'Duvar: ' : catching(m.g) ? 'Yarış: ' : 'Metin: ';
+    var late = catching(m.g) ? ids.filter(function (id) { return old(R.players[id]); }).map(function (id) { return R.players[id].n; }) : [];
     var right = R.host ?
       '<h4>Yarış ayarları</h4><div class="nrow">Oyun: ' + Object.keys(KINDS).map(function (k) { return '<button class="txtbtn' + (k === m.g ? ' on' : '') + '" data-g="' + k + '">' + KINDS[k] + '</button>'; }).join('') + '</div><div class="nrow">Düzey: ' + Object.keys(APP.LEVELS).map(function (k) { return '<button class="txtbtn' + (APP.levelOf(m.n) === k ? ' on' : '') + '" data-lv="' + k + '">' + { acemi: 'Acemi', orta: 'Orta', ileri: 'İleri' }[k] + '</button>'; }).join('') +
       ' Seviye: <input type="number" id="net-lv" min="1" max="99" value="' + m.n + '"></div>' +
       '<div class="nrow">' + sizeName + lens.map(function (l) { return '<button class="txtbtn' + (+l === m.len ? ' on' : '') + '" data-len="' + l + '">' + size(l) + '</button>'; }).join('') + '</div>' +
-      '<button class="txtbtn big go" id="net-go"' + (ids.length < 2 ? ' disabled' : '') + '>Yarışı başlat</button><p>' + (ids.length < 2 ? 'Başlamak için en az bir kişi daha katılmalı.' : ids.length + ' kişi hazır.') + '</p>' +
+      '<button class="txtbtn big go" id="net-go"' + (ids.length < 2 || late.length ? ' disabled' : '') + '>Yarışı başlat</button><p>' + (late.length ? 'Bu oyun için şu oyuncularda da 10 Parmak 2.0 kurulu olmalı: <b>' + esc(late.join(', ')) + '</b>' : ids.length < 2 ? 'Başlamak için en az bir kişi daha katılmalı.' : ids.length + ' kişi hazır.') + '</p>' +
       (R.ips && R.ips.length ? '<p style="margin-top:auto"><small>Arkadaşınız listede bu yarışı göremezse şu adresi yazsın:</small><br><span class="naddr">' + esc(R.ips[0]) + '</span>' + (R.ips.length > 1 ? ' <small>ya da ' + R.ips.slice(1, 3).map(esc).join(', ') + '</small>' : '') + '</p>' : '') :
       '<h4>Yarış ayarları</h4><p>Oyun: <b>' + KINDS[m.g] + '</b><br>' + K.levelName(m.n) + '<br>' + sizeName + size(m.len) + '</p><p>' + (busy ? 'Yarış sürüyor, bitince yeni yarışa katılırsınız.' : 'Yarışı kuran kişinin başlatması bekleniyor…') + '</p>';
     $('#net-body').className = '';
