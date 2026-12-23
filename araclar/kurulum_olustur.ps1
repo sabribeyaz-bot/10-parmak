@@ -82,7 +82,11 @@ Start-Process -FilePath $cmdPath -WorkingDirectory $hedef -WindowStyle Minimized
 '@
 Set-Content -Path (Join-Path $stage 'kur.ps1') -Value $kurPs1 -Encoding UTF8
 
-$outExe = Join-Path $root '10_Parmak_Kurulum.exe'
+# Surum numarasi acilis ekranindan okunur; dosya adina ve kurulum penceresine yazilir
+$html = [IO.File]::ReadAllText((Join-Path $webSrc 'index.html'), [Text.Encoding]::UTF8)
+if ($html -cnotmatch 'splash-ver">[^<]*?(\d+(\.\d+)+)<') { throw 'web\index.html icinde surum numarasi bulunamadi' }
+$surum = $Matches[1]
+$outExe = Join-Path $root "10_Parmak_Kurulum_$surum.exe"
 $sedPath = Join-Path $stage 'paket.sed'
 $sed = @"
 [Version]
@@ -97,11 +101,11 @@ InsideCompressed=0
 CAB_FixedSize=0
 CAB_ResvCodeSigning=0
 RebootMode=N
-InstallPrompt=10 Parmak Klavye Calisma Programini kurmak istiyor musunuz?
+InstallPrompt=10 Parmak $surum Klavye Calisma Programini kurmak istiyor musunuz?
 DisplayLicense=
-FinishMessage=10 Parmak kurulumu tamamlandi! Masaustune kisayol eklendi.
+FinishMessage=10 Parmak $surum kurulumu tamamlandi! Masaustune kisayol eklendi.
 TargetName=$outExe
-FriendlyName=10 Parmak Kurulum
+FriendlyName=10 Parmak $surum Kurulum
 AppLaunched=cmd.exe /c kur.cmd
 PostInstallCmd=<None>
 AdminQuietInstCmd=
