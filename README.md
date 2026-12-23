@@ -8,7 +8,7 @@ Türkçe F ve Q klavye için on parmak yazma programı: dersler, oyunlar ve piya
 
 **Ağda oynamak için:** Yeşil **Code** düğmesinden **Download ZIP** seçin, zip'i bir klasöre çıkarın, **10 Parmak.cmd** dosyasına çift tıklayın.
 
-İlerlemeniz bu bilgisayarda, tarayıcının içinde saklanır. Bir yerden diğerine Tercihler'deki yedekle taşınır.
+İlerlemeniz bu bilgisayarda, tarayıcının içinde saklanır. Eski kurulumdan taşımak için açılış ekranındaki **Yedek** düğmesiyle dosya alın, yeni sürümde aynı düğmeyle yükleyin.
 
 ## Kurulum exe'si neden yok?
 
