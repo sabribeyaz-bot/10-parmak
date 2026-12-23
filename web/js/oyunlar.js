@@ -9,7 +9,7 @@
   // ------------------------------------------------------------------ tanımlar
   var LAST = 99; // her derse karşılık bir oyun seviyesi: acemi 1-58, orta 59-80, ileri 81-99 (APP.LEVELS)
   var ESKI = { kolay: 'Kolay', orta: 'Orta', zor: 'Hızlı' }; // 1.3 sürümünde kaydedilmiş skorların seviye adları
-  var SETS = { ogrendigim: 'Dersin kelimeleri', tum: 'Tüm harfler' };
+  var SETS = { ogrendigim: 'Dersin kelimeleri', tum: 'Tüm harfler', tip: 'Tıp terimleri' };
   var GAMES = {
     dusen: { name: 'Düşen kelimeler', icon: 'i-g-fall', unit: 'puan', desc: 'Kelimeleri yere değmeden yazın. 5 kelime kaçarsa oyun biter.', how: 'Kelimenin ilk harfine basınca o kelimeye kilitlenirsiniz. Bırakmak için Backspace.' },
     yaris: { name: 'Araba yarışı', icon: 'i-g-race', unit: 'm', desc: 'Doğru harf arabayı hızlandırır, yanlış harf yavaşlatır. 1 dakika.', how: 'Üstteki metni yazın. Kelimeler arasında boşluk tuşuna basın.' },
@@ -32,7 +32,7 @@
     hiz200: ['200', '200 kar/dk', 'Sprintte 200 kar/dk hıza ulaşın.'],
     birinci: ['1', 'Yarış birincisi', 'Araba yarışında rakibi geçin.'],
     avci: ['25', 'Harf avcısı', 'Bir Harf avında 25 altın harf yakalayın.'],
-    hepsi: ['7/7', 'Hepsini denedi', 'Yedi oyunun hepsini oynayın.'],
+    hepsi: ['Hepsi', 'Hepsini denedi', 'Menüdeki oyunların hepsini oynayın.'],
     seviye10: ['10', '10 seviye', 'Oyunlarda toplam 10 seviye geçin.'],
     ag: ['1.', 'Ağ birincisi', 'Aynı ağdaki arkadaşlarınızla yarışıp birinci olun.']
   };
@@ -50,6 +50,8 @@
     g.words = g.words || 0;
     g.net = g.net || { races: 0, wins: 0 };
     g.piano = Object.assign({ src: 'ders', hint: true, songs: {} }, g.piano); // piyano.js; songs: { şarkı: { st: yıldız, sp: hız, n: kaç kez } }
+    g.daily = g.daily || { days: {} }; // gunluk.js; days: { '2026-12-23': puan }
+    g.akv = g.akv || { harf: 0 };         // akvaryuma bugüne kadar yazılan doğru harf (yenioyunlar.js)
     g.levels = g.levels || {}; // 'f-dusen': { cur: 12, done: { 1: 3, 2: 1 } }  (seviye: yıldız)
     return g;
   }
@@ -84,8 +86,9 @@
     yaris: rateOf, sprint: rateOf, duvar: wallRate,
     karisik: function (n) { return Math.round(at(n, 70, 220, 320, 480)) * 10; }
   };
+  var GOALTEXT = {}; // sonradan eklenen oyunların hedef cümleleri
   function goalText(id, n) {
-    var v = GOAL[id](n);
+    var v = GOAL[id](n); if (GOALTEXT[id]) return GOALTEXT[id](v, n);
     return {
       dusen: v + ' kelime yazın', balon: v + ' balon patlatın', av: '1 dakikada ' + v + ' harf yakalayın', yaris: 'Yaklaşık ' + v + ' kar/dk hızla giden rakibi geçin',
       sprint: 'En az %85 doğrulukla ' + v + ' kar/dk hıza ulaşın', duvar: 'Duvarınızı, ' + v + ' kar/dk hızla yazan bilgisayardan önce yıkın', karisik: 'Beş oyunda toplam ' + v + ' puan toplayın'
@@ -109,6 +112,8 @@
       var x = a.piano.songs[id] || (a.piano.songs[id] = { st: 0, sp: 0, n: 0 }), y = b.piano.songs[id];
       ['st', 'sp', 'n'].forEach(function (k) { x[k] = Math.max(x[k], APP.num(y[k])); });
     });
+    Object.keys(b.daily.days).forEach(function (d) { a.daily.days[d] = Math.max(a.daily.days[d] || 0, APP.num(b.daily.days[d])); });
+    a.akv.harf = Math.max(APP.num(a.akv.harf), APP.num(b.akv.harf));
     a.words = Math.max(a.words, b.words);
     ['races', 'wins'].forEach(function (k) { a.net[k] = Math.max(a.net[k], b.net[k]); });
   };
@@ -127,7 +132,8 @@
     }
     return Object.keys(seen);
   }
-  function wholeSet() { return gdata().prefs.set === 'tum'; }
+  function tipSet() { return gdata().prefs.set === 'tip'; }
+  function wholeSet() { return gdata().prefs.set !== 'ogrendigim'; } // ders sınırı yok: tüm harfler ya da tıp terimleri
   function letters() { return wholeSet() ? allLetters() : lessonChars(LV); }
   // n. seviye n. derstir: oyunlardaki harfler, işaretler ve kelimeler o dersin satırlarından gelir
   function lessonOf(n) { return APP.lesson(APP.fam(APP.user().layout), n); }
@@ -190,7 +196,17 @@
     });
     return POOL;
   }
-  function buildWords(min, max) { return wholeSet() ? wordsFor(letters(), min, max) : lessonWords(LV); }
+  function buildWords(min, max) {
+    var list = tipSet() ? tipWords(min, max) : wholeSet() ? wordsFor(letters(), min, max) : lessonWords(LV);
+    if (!mix || !mix.weak) return list;
+    // Günlük görev: zayıf tuşların en yoğun olduğu kelimeler
+    var w = weakLetters().keys, share = function (s) { return low(s).split('').filter(function (c) { return w.indexOf(c) >= 0; }).length / s.length; };
+    return list.map(function (s) { return { s: s, p: share(s) + rnd(0, 0.12) }; }).sort(function (a, b) { return b.p - a.p; }).slice(0, Math.max(14, Math.min(60, Math.ceil(list.length / 2)))).map(function (o) { return o.s; });
+  }
+  // Tıp terimleri; istenen uzunlukta yeterince yoksa sınır genişletilir
+  function tipWords(min, max) {
+    var a; for (min = Math.min(min, 7), max = Math.max(max, 4); ; max++) { a = window.TIP.terimler.filter(function (w) { return w.length >= min && w.length <= max; }); if (a.length >= 30 || max > 24) return a; }
+  }
   function wordsFor(known, min, max) {
     var allowed = {}; known.forEach(function (c) { allowed[c] = 1; });
     var seen = {}, list = [];
@@ -251,13 +267,14 @@
   }
 
   // ------------------------------------------------------------------ oyun durumu
+  var TESTS = {}; // sonradan eklenen rozetlerin koşulları
   var G = null; // geçerli oyun
   var LV = 1;   // oynanan seviye (1-99)
   function by(a, b, c, d) { return at(LV, a, b, c, d); }
   function byInt(a, b, c, d) { return Math.round(by(a, b, c, d)); }
   function avgLen(list) { return list.reduce(function (a, w) { return a + w.length; }, 0) / (list.length || 1); }
   // Oyun ilerledikçe seviye kendi içinde %25'e kadar hızlanır
-  function ramp(done, goal) { return 1 + 0.25 * Math.min(1, G.mixed ? G.t / 30 : done / goal); }
+  function ramp(done, goal) { return 1 + 0.25 * Math.min(1, G.mixed ? G.t / (G.limit || 30) : done / goal); }
   function winIf(done, goal) { if (!G.mixed && done >= goal && G.state === 'run') { G.win = true; endGame(); } }
   function addScore(n, x, y) { G.score = Math.max(0, G.score + n); if (x != null) floatText((n > 0 ? '+' : '') + n, x, y, n > 0 ? '#0d6b12' : '#b00000'); }
   function comboMult() { return Math.min(3, 1 + Math.floor(G.combo / 5) * 0.5); }
@@ -443,10 +460,12 @@
   // Akan metin: yarış ve sprint için ortak
   // fixed: herkesin aynı metni yazdığı ağ yarışında hazır metin
   function Stream(min, max, fixed) {
-    var next = fixed ? null : wholeSet() ? bag(buildWords(min, max)) : inOrder(lessonTokens(LV)); this.s = fixed || ''; this.i = 0; this.ok = 0; this.lastT = 0; this.wrong = false;
-    this.fill = function () { while (next && this.s.length - this.i < 90) this.s += (this.s ? ' ' : '') + (wholeSet() ? dress(next()) : next()); };
+    var next = fixed ? null : tipSet() ? bag(tipPhrases(max)) : wholeSet() || mix && mix.weak ? bag(buildWords(min, max)) : inOrder(lessonTokens(LV)); this.s = fixed || ''; this.i = 0; this.ok = 0; this.lastT = 0; this.wrong = false;
+    this.fill = function () { while (next && this.s.length - this.i < 90) this.s += (this.s ? ' ' : '') + (wholeSet() && !tipSet() ? dress(next()) : next()); };
     this.fill();
   }
+  // Metin oyunlarında kısa düzeylerde tek tek terimler, sonra tıp cümleleri de gelir
+  function tipPhrases(max) { return LV <= 30 ? tipWords(3, max) : window.TIP.cumleler.concat(shuffle(tipWords(3, max)).slice(0, 30)); }
   // Dersin metni, rastgele bir kelimesinden başlayarak sırayla
   function inOrder(list) { var i = Math.floor(Math.random() * list.length); return function () { return list[i++ % list.length]; }; }
   // Tüm harfler seçiliyken: orta düzeyden itibaren büyük harf, ileri düzeyde ayrıca noktalama ve sayılar
@@ -588,8 +607,8 @@
       });
     };
     // Hazır cümleler: tüm harfler seçiliyse hepsi, değilse yalnızca dersin yeni harfini içeren ve bilinen harflerle yazılanlar
-    var bank = ranked(window.CUMLELER.filter(function (s) {
-      return s.length <= Math.max(most, 30) && s.split('').every(function (c) { return c === ' ' || known[c]; }) && (all || fresh.some(function (c) { return s.indexOf(c) >= 0; }));
+    var bank = ranked((tipSet() ? window.TIP.cumleler : window.CUMLELER).filter(function (s) {
+      return s.length <= Math.max(most, tipSet() ? 50 : 30) && s.split('').every(function (c) { return c === ' ' || known[c]; }) && (all || fresh.some(function (c) { return s.indexOf(c) >= 0; }));
     }));
     if (!all) { var own = ranked(phrases(n, most)), part = bank.length ? bricks * 0.6 : bricks; add(own, part, true); add(own, part); }
     add(bank, bricks, true); add(bank, bricks); if (own) add(own, bricks);
@@ -667,8 +686,8 @@
     G = { id: id, mixed: !!(opts && opts.mixed), t: 0, score: 0, combo: 0, maxCombo: 0, words: 0, hits: 0, errs: 0, lives: 0, state: 'count', count: 3 };
     G.g = MAKE[id](); // MAKE içinde G okunabilir
     G.lives = G.g.lives || 0;
-    G.limit = G.mixed ? 30 : (G.g.limit || 0);
-    $('#game-title').textContent = (G.mixed ? 'Karışık oyun ' + (mix.i + 1) + '/5: ' : '') + GAMES[id].name + ' • ' + levelName(LV);
+    G.limit = G.mixed ? mix.limit || 30 : (G.g.limit || 0);
+    $('#game-title').textContent = (G.mixed ? (mix.title || 'Karışık oyun') + ' ' + (mix.i + 1) + '/' + mix.order.length + ': ' : '') + GAMES[id].name + ' • ' + levelName(LV);
     $('#game-over').classList.add('hidden'); $('#game-pause').classList.add('hidden');
     $('#game-how').textContent = GAMES[id].how;
     paintHud(); draw();
@@ -707,7 +726,7 @@
     G.g.draw(); drawFx();
     if (G.state === 'count' || G.state === 'wait') {
       if (G.state === 'wait') HD.pill('Hazır: yazmaya başlayınca süre işler', W / 2, 108, 16, '#fff', 'center', '#34d399');
-      else HD.countdown(G.g.title || GAMES[G.id].name, G.count, G.net ? '' : 'Hedef: ' + goalText(mix ? 'karisik' : G.id, LV), G.g.how || GAMES[G.id].how);
+      else HD.countdown(G.g.title || GAMES[G.id].name, G.count, G.net ? '' : mix && mix.goal || 'Hedef: ' + goalText(mix ? 'karisik' : G.id, LV), G.g.how || GAMES[G.id].how);
     }
   }
   function curScore() { return G.g.score && !G.mixed ? G.g.score() : mixScore(); }
@@ -732,7 +751,7 @@
   function buildKeyboard() {
     var u = APP.user(); APP.renderKeyboard($('#game-keyboard'), u.layout);
     $('.game-kb').style.cssText = $('.kb-area').style.cssText; // ana ekranda seçilen klavye rengi
-    kbLayout = u.layout; hl = []; paintHint._ch = null;
+    kbLayout = u.layout; hl = []; paintHint._ch = undefined;
   }
   function paintHint(ch) {
     if (paintHint._ch === ch) return; paintHint._ch = ch;
@@ -777,13 +796,14 @@
   var nextMix = function () { if (mix && G && G.state === 'over' && active() && mix.i < mix.order.length) { newRound(mix.order[mix.i], { mixed: true }); if (!document.hasFocus()) pauseGame(); } };
 
   function finish() {
+    if (mix && mix.done) { mix.done(); return; }
     var g = gdata(), id = mix ? 'karisik' : G.id, D = GAMES[id], old = best(g, id), mult = G.g.stream || mix ? 1 : multOf(LV);
     var score = mix ? mix.sum.score : curScore(), met = mix ? score >= GOAL.karisik(LV) : G.g.won ? G.g.won() : !!G.win;
     if (G.win) score += G.lives * 20;
     score = G.final = Math.round(score * mult);
     var played = G.hits + G.errs > 0, isRec = played && score > old, fresh = [], stars = 0, L = myLv(id), n = LV, before = L.done[n] || 0;
     if (played && met) {
-      var extra = G.g.lives && !mix ? G.lives >= 4 : id === 'yaris' ? score >= G.g.rival() * 1.2 : id === 'av' ? G.g.golds() >= GOAL.av(n) / 2 : id === 'duvar' ? G.g.margin() >= 0.2 : score >= GOAL[id](n) * 1.2 * mult;
+      var extra = !mix && G.g.extra ? G.g.extra() : G.g.lives && !mix ? G.lives >= 4 : id === 'yaris' ? score >= G.g.rival() * 1.2 : id === 'av' ? G.g.golds() >= GOAL.av(n) / 2 : id === 'duvar' ? G.g.margin() >= 0.2 : score >= GOAL[id](n) * 1.2 * mult;
       stars = 1 + (acc() >= 95 ? 1 : 0) + (extra ? 1 : 0);
       L.done[n] = Math.max(before, stars); if (n < LAST) L.cur = n + 1;
     }
@@ -801,28 +821,33 @@
     if (id === 'yaris') rows.push(['Yarış', G.g.won() ? 'Birinci oldunuz, rakip ' + G.g.rival() + ' m' : 'Rakip kazandı: ' + G.g.rival() + ' m']);
     if (id === 'duvar') rows.push(['Duvar', G.win ? 'Önce siz yıktınız, bilgisayarın ' + G.g.pcLeft() + ' tuğlası kaldı' : 'Bilgisayar önce yıktı, sizin ' + G.g.left() + ' tuğlanız kaldı']);
     if (id === 'av') rows.push([G.g.weak.measured ? 'Zorlandığınız harfler' : 'Altın harfler', G.g.weak.keys.map(function (k) { var s = G.g.stat[k]; return '<span class="chip">' + esc(k) + ' ' + s.hit + '/' + (s.hit + s.miss) + '</span>'; }).join(' ')]);
+    if (!mix && G.g.rows) rows = rows.concat(G.g.rows());
     if (mix) rows.push(['Turlar', mix.parts.map(function (p) { return '<span class="chip">' + esc(GAMES[p.id].name) + ' ' + p.s + '</span>'; }).join(' ')]);
-    if (stars && stars < 3) rows.push(['Yıldız', '<small>Her yıldız ayrı kazanılır: seviyeyi geçmek, en az %95 doğruluk, ' + (G.g.lives && !mix ? 'en çok 1 can kaybı' : id === 'av' ? 'hedefin yarısı kadar altın harf' : id === 'yaris' ? 'rakibe %20 fark' : id === 'duvar' ? 'rakibin en az %20 bloğu ayakta' : 'hedefin %20 üstü') + '.</small>']);
+    if (stars && stars < 3) rows.push(['Yıldız', '<small>Her yıldız ayrı kazanılır: seviyeyi geçmek, en az %95 doğruluk, ' + (!mix && G.g.extraText ? G.g.extraText : G.g.lives && !mix ? 'en çok 1 can kaybı' : id === 'av' ? 'hedefin yarısı kadar altın harf' : id === 'yaris' ? 'rakibe %20 fark' : id === 'duvar' ? 'rakibin en az %20 bloğu ayakta' : 'hedefin %20 üstü') + '.</small>']);
     $('#game-over-title').innerHTML = !played ? 'Hiç tuşa basılmadı, sonuç kaydedilmedi' : levelName(n) + (stars ? ' geçildi! <span class="stars">' + starText(stars) + '</span>' : ' geçilemedi, tekrar deneyin');
-    $('#game-over-rows').innerHTML = rows.map(function (r) { return '<div class="go-row"><span>' + r[0] + '</span><span>' + r[1] + '</span></div>'; }).join('') +
-      (fresh.length ? '<div class="go-badges">Yeni rozet: ' + fresh.map(function (b) { return '<span class="medal on">' + BADGES[b][0] + '</span> ' + BADGES[b][1]; }).join(' &nbsp; ') + '</div>' : '');
+    $('#game-over-rows').innerHTML = rowsHtml(rows, fresh);
     var next = G.passed && n < LAST; $('#game-next').classList.toggle('hidden', !next);
     $('#game-next').textContent = 'Seviye ' + (n + 1) + '’e geç (Enter)'; $('#game-again').textContent = 'Tekrar oyna' + (next ? '' : ' (Enter)');
     $('#game-over').classList.remove('hidden');
     paintHint(null);
     if (stars && !before) APP.celebrate('Seviye ' + n + ' geçildi!'); else if (isRec && old) APP.celebrate('Yeni rekor!'); else APP.SND.done(played);
   }
+  function rowsHtml(rows, fresh) {
+    return rows.map(function (r) { return '<div class="go-row"><span>' + r[0] + '</span><span>' + r[1] + '</span></div>'; }).join('') +
+      (fresh.length ? '<div class="go-badges">Yeni rozet: ' + fresh.map(function (b) { return '<span class="medal on">' + BADGES[b][0] + '</span> ' + BADGES[b][1]; }).join(' &nbsp; ') + '</div>' : '');
+  }
   function starText(k) { return '★★★'.slice(0, k) + '☆☆☆'.slice(0, 3 - k); }
   function award(g, id, score) {
-    var out = [], clean = !mix && id !== 'ag' && G.g.stream && G.errs === 0 && G.hits >= 60;
+    var out = [], clean = (id === 'yaris' || id === 'sprint') && G.g.stream && G.errs === 0 && G.hits >= 60;
     var tests = {
       ilk: true, kelime50: g.words >= 50, kelime500: g.words >= 500, seri20: G.maxCombo >= 20 && !G.g.stream && !mix,
       hatasiz: clean, hiz100: id === 'sprint' && score >= 100, hiz200: id === 'sprint' && score >= 200,
       birinci: id === 'yaris' && G.g.won(), avci: id === 'av' && G.g.golds() >= 25,
       hepsi: ORDER.every(function (x) { return g.plays[x]; }),
       seviye10: Object.keys(g.levels).reduce(function (a, k) { return a + Object.keys(g.levels[k].done).length; }, 0) >= 10,
-      ag: id === 'ag' && G.g.won()
+      ag: id === 'ag' && !G.g.coop && G.g.won()
     };
+    Object.keys(TESTS).forEach(function (b) { tests[b] = TESTS[b](g, id, score, G); });
     Object.keys(BADGES).forEach(function (b) { if (tests[b] && !g.badges[b]) { g.badges[b] = Date.now(); out.push(b); } });
     return out;
   }
@@ -842,6 +867,27 @@
     lessonWords: lessonWords, allLetters: allLetters, wordsFor: wordsFor, // piyano.js
     view: view1, close: function () { G = null; },
     ctx: function () { return ctx; },
+    // Yeni oyunlar (yenioyunlar.js), günlük görev (gunluk.js) buradan eklenir
+    add: function (id, D) {
+      GAMES[id] = { name: D.name, unit: 'puan', desc: D.desc, how: D.how, note: D.note }; GOAL[id] = D.goal; GOALTEXT[id] = D.goalText; MAKE[id] = D.make;
+      ORDER.splice(ORDER.length - 1, 0, id); // karışık oyun sonda kalsın
+    },
+    badge: function (id, info, test) { BADGES[id] = info; TESTS[id] = test; },
+    games: GAMES, badges: BADGES, order: ORDER, cur: function () { return G; }, lv: function () { return LV; }, setLv: function (n) { LV = n; }, view1x: function () { return view; }, calm: function () { return calm; },
+    at: at, by: by, byInt: byInt, rateOf: rateOf, avgLen: avgLen, ramp: ramp, winIf: winIf, endGame: function () { endGame(); }, addScore: addScore, comboMult: comboMult, good: good, bad: bad, loseLife: loseLife, record: record,
+    low: low, rnd: rnd, pick: pick, shuffle: shuffle, bag: bag, uniq: uniq, distinct: distinct, buildWords: buildWords, letters: letters, levelLetters: levelLetters, wholeSet: wholeSet, tipSet: tipSet, weak: weakLetters, award: award, starText: starText,
+    // Art arda oyunlar: m = { order, limit, title, goal, weak, done, again }
+    mix: function (m, n) {
+      LV = n; var s = APP.session(); if (s && s.state === 'running') APP.pause();
+      APP.show('screen-games'); view1('game-play'); fitCanvas(); buildKeyboard(); setCalm(); G = null;
+      mix = Object.assign({ i: 0, sum: { score: 0, words: 0, hits: 0, errs: 0, maxCombo: 0, t: 0 }, parts: [] }, m); newRound(mix.order[0], { mixed: true }); return mix;
+    },
+    mixNow: function () { return mix; },
+    // Bitiş kutusu: satırlar [başlık, içerik]
+    showOver: function (title, rows, fresh, again) {
+      $('#game-over-title').textContent = title; $('#game-over-rows').innerHTML = rowsHtml(rows, fresh); $('#game-next').classList.add('hidden'); $('#game-again').textContent = again; $('#game-over').classList.remove('hidden'); paintHint(null);
+    },
+    openMenu: openMenu,
     start: function (game, title) { // game: { stream, tick, key, draw, ... }
       var s = APP.session(); if (s && s.state === 'running') APP.pause();
       mix = null; fx = []; HD.reset(); APP.show('screen-games'); view1('game-play'); fitCanvas(); buildKeyboard(); setCalm();
@@ -852,7 +898,8 @@
       focusGame(); return G;
     },
     finished: function (won) { // istatistik ve rozetler
-      var g = gdata(); g.net.races++; if (won) g.net.wins++; g.words += G.words;
+      var g = gdata(); if (!G.g.coop) { g.net.races++; if (won) g.net.wins++; } // birlikte oynanan oyunlar yarış sayılmaz
+      g.words += G.words;
       var fresh = award(g, 'ag', 0); APP.save(); return fresh.map(function (b) { return BADGES[b][1]; });
     }
   };
@@ -862,16 +909,21 @@
     $('#games-user').textContent = APP.user().name;
     $('#games-grid').innerHTML = ORDER.map(function (id) {
       var D = GAMES[id], b = best(g, id);
-      return '<button class="gcard" data-game="' + id + '">' + (D.pic === false ? '<span class="gico"><svg><use href="#' + D.icon + '"/></svg></span>' : '<img class="gpic" src="img/oyun_' + id + '.jpg" alt="">') + '<span class="gtxt"><b>' + D.name + '</b><span>' + D.desc + '</span><em>' + levelName(curLevel(id)) + ' &nbsp; <span class="stars">★</span> ' + starsOf(id) + (b ? ' &nbsp; Rekor ' + b : '') + '</em></span></button>';
+      return '<button class="gcard" title="' + esc(D.desc) + '" data-game="' + id + '">' + (D.pic === false ? '<span class="gico"><svg><use href="#' + D.icon + '"/></svg></span>' : '<img class="gpic" src="img/oyun_' + id + '.jpg" alt="">') + '<span class="gtxt"><b>' + D.name + '</b><span>' + D.desc + '</span><em>Seviye ' + curLevel(id) + ' <span class="stars">★</span> ' + starsOf(id) + (b ? '<br>Rekor ' + b : '') + '</em></span></button>';
     }).join('');
     $$('#games-grid .gcard').forEach(function (b) { b.addEventListener('click', function () { APP.audio(); openLevels(b.getAttribute('data-game')); }); });
     $$('input[name=gset]').forEach(function (r) { r.checked = r.value === g.prefs.set; });
     $('#g-hint').checked = g.prefs.hint;
     var n = Object.keys(BADGES).filter(function (b) { return g.badges[b]; }).length;
-    $('#badge-title').textContent = 'Rozetler (' + n + ' / ' + Object.keys(BADGES).length + ')';
-    $('#badges').innerHTML = Object.keys(BADGES).map(function (b) {
-      return '<div class="badge' + (g.badges[b] ? ' on' : '') + '" title="' + esc(BADGES[b][2]) + '"><span class="medal' + (g.badges[b] ? ' on' : '') + '">' + BADGES[b][0] + '</span><span>' + BADGES[b][1] + '</span></div>';
+    $('#badge-count').textContent = n + ' / ' + Object.keys(BADGES).length;
+    if (APP.GUNLUK) APP.GUNLUK.paint();
+  }
+  function badgesDialog() {
+    var g = gdata(), body = document.createElement('div'); body.className = 'badges';
+    body.innerHTML = Object.keys(BADGES).map(function (b) {
+      return '<div class="badge' + (g.badges[b] ? ' on' : '') + '" title="' + esc(BADGES[b][2]) + '"><span class="medal' + (g.badges[b] ? ' on' : '') + '">' + BADGES[b][0] + '</span><span>' + BADGES[b][1] + '<small>' + esc(BADGES[b][2]) + '</small></span></div>';
     }).join('');
+    APP.modal({ title: 'Rozetler', wide: true, body: body, focus: false, buttons: [{ label: '✓ Tamam', cls: 'primary' }] });
   }
   // Seviye seçme ekranı: 99 seviyenin hepsi bir arada
   var picked = null;
@@ -895,7 +947,7 @@
     showLevel(cur); var c = $('#levels .cur'); if (c) c.focus({ preventScroll: true });
   }
   function showLevel(n) {
-    var fresh = freshChars(n), words = lessonWords(n), note = wholeSet() ? 'Tüm harflerden karışık kelimeler' : (fresh.length ? 'Yeni: ' + fresh.join(' ') + ' • ' : '') + 'Ders ' + n + ': ' + words.slice(-9).join(', ');
+    var fresh = freshChars(n), words = lessonWords(n), note = GAMES[picked].note ? GAMES[picked].note : tipSet() ? 'Tıp terimleri' : wholeSet() ? 'Tüm harflerden karışık kelimeler' : (fresh.length ? 'Yeni: ' + fresh.join(' ') + ' • ' : '') + 'Ders ' + n + ': ' + words.slice(-9).join(', ');
     $('#level-info').innerHTML = '<b>' + levelName(n) + '</b> &nbsp; <small>' + esc(note.length > 95 ? note.slice(0, 94) + '…' : note) + '</small><br>Hedef: ' + esc(goalText(picked, n));
   }
   function scoresDialog() {
@@ -939,7 +991,7 @@
       }
       if (G.net && (e.key === 'Escape' || (e.key === 'Enter' && G.state === 'over'))) { e.preventDefault(); if (e.key === 'Escape') APP.NET.esc(); else APP.NET.toRoom(); return; }
       var onBtn = document.activeElement && document.activeElement.tagName === 'BUTTON';
-      if (e.key === 'Escape') { e.preventDefault(); if (G.state === 'pause') resumeGame(); else if (G.state === 'over' && !(mix && mix.i < 5)) openLevels(mix ? 'karisik' : G.id); else pauseGame(); return; }
+      if (e.key === 'Escape') { e.preventDefault(); if (G.state === 'pause') resumeGame(); else if (G.state === 'over' && !(mix && mix.i < mix.order.length)) toLevels(); else pauseGame(); return; }
       if (G.state === 'over' || G.state === 'pause') {
         // bitişten hemen sonraki tuşlar yanlışlıkla yeni oyun başlatmasın
         if (e.key === 'Enter' && !onBtn) { e.preventDefault(); if (G.state === 'pause') resumeGame(); else if (performance.now() - G.endAt > 700) { if (G.passed && LV < LAST) nextLevel(); else again(); } }
@@ -955,20 +1007,22 @@
     document.addEventListener('visibilitychange', function () { if (document.hidden) pauseGame(); });
     $('#game-area').addEventListener('mousedown', function (e) { if (!e.target.closest('button')) setTimeout(focusGame, 0); });
   }
-  function again() { if (mix && mix.i < mix.order.length && G.state === 'over') return; play(mix ? 'karisik' : G.id, LV); }
+  function toLevels() { if (mix && mix.again) openMenu(); else openLevels(mix ? 'karisik' : G.id); }
+  function replay() { if (mix && mix.again) mix.again(); else play(mix ? 'karisik' : G.id, LV); }
+  function again() { if (mix && mix.i < mix.order.length && G.state === 'over') return; replay(); }
   function nextLevel() { play(mix ? 'karisik' : G.id, Math.min(LAST, LV + 1)); }
   function goBack() { // oyundan seviyelere, seviyelerden menüye, menüden ana ekrana
     if (APP.NET && APP.NET.back()) return;
-    if (G) openLevels(mix ? 'karisik' : G.id); else if ($('#games-menu').classList.contains('hidden')) openMenu(); else leave();
+    if (G) toLevels(); else if ($('#games-menu').classList.contains('hidden')) openMenu(); else leave();
   }
 
   document.addEventListener('DOMContentLoaded', function () {
     cv = $('#game-canvas'); ctx = cv.getContext('2d');
     bindInput();
     $('#games-back').addEventListener('click', goBack);
-    $('#games-scores').addEventListener('click', scoresDialog);
+    $('#games-scores').addEventListener('click', scoresDialog); $('#badges-open').addEventListener('click', badgesDialog);
     $('#game-resume').addEventListener('click', resumeGame);
-    $('#game-restart').addEventListener('click', function () { play(mix ? 'karisik' : G.id, LV); });
+    $('#game-restart').addEventListener('click', replay);
     $('#game-quit').addEventListener('click', goBack);
     $('#game-again').addEventListener('click', again); $('#game-next').addEventListener('click', nextLevel);
     $('#game-menu').addEventListener('click', goBack);
