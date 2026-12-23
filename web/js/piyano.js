@@ -124,12 +124,14 @@
   }
   function rr(x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
   function text(s, x, y, size, color, align, bold, font) { ctx.font = (bold ? 'bold ' : '') + size + 'px ' + (font || FONT); ctx.fillStyle = color; ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y); }
-  function setRange(lo, hi) { // çizilecek piyano: do'dan si'ye tam oktavlar, en az iki oktav
+  function keys(lo, hi) { // çizilecek piyano: do'dan si'ye tam oktavlar, en az iki oktav
     lo = Math.floor(lo / 12) * 12; hi = Math.floor(hi / 12) * 12 + 11; if (hi - lo < 23) hi = lo + 23;
     var n = 0, m; for (m = lo; m <= hi; m++) if (!black(m)) n++;
-    P.keys = {}; P.lo = lo; P.hi = hi; var w = W / n, x = 0;
-    for (m = lo; m <= hi; m++) if (!black(m)) { P.keys[m] = { x: x, w: w }; x += w; } else P.keys[m] = { x: x - w * 0.3, w: w * 0.6 };
+    var g = { keys: {}, lo: lo, hi: hi }, w = W / n, x = 0;
+    for (m = lo; m <= hi; m++) if (!black(m)) { g.keys[m] = { x: x, w: w }; x += w; } else g.keys[m] = { x: x - w * 0.3, w: w * 0.6 };
+    return g;
   }
+  function setRange(lo, hi) { Object.assign(P, keys(lo, hi)); }
   function hit(m, color) {
     glow[m] = { a: 1, c: color }; if (calm || !P.keys[m]) return;
     var k = P.keys[m];
@@ -154,6 +156,8 @@
     ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
     fx.forEach(function (p) { ctx.globalAlpha = Math.min(1, p.life * 2); ctx.strokeStyle = p.c; ctx.lineWidth = p.r * 1.6; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.045, p.y - p.vy * 0.045); ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = p.r * 0.5; ctx.stroke(); });
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.restore();
+    if (P.work && P.state !== 'over') HD.pill((P.sec >= 0 ? 'Bölüm ' + (P.sec + 1) + ' / ' + P.cuts.length + ' • ' + P.tur + '. tur • ' : '') + 'hız %' + Math.round(P.rate * 100), W - 10, TOP + 15, 12.5, '#ffe58a', 'right', '#facc15');
+    if (P.msg && P.state !== 'pause') { P.msg.t -= 1 / 60; HD.pill(P.msg.s, W / 2, TOP + 28, 16, '#fff', 'center', P.msg.ok ? '#34d399' : '#facc15'); if (P.msg.t <= 0) P.msg = null; }
     // yazı şeridi
     var g = ctx.createLinearGradient(0, 0, 0, TOP - 6); g.addColorStop(0, '#ffffff'); g.addColorStop(0.5, '#f3f6fa'); g.addColorStop(1, '#d8e1ec'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, TOP - 5);
     if (P.free) text('Serbest çalma: klavyeyle ya da fareyle çalın', W / 2, 18, 15, '#334155', 'center', true);
@@ -166,7 +170,7 @@
       var tk = P.state === 'over' ? 0 : Math.max(0, P.tank / P.cap), tc = P.rich ? ['#fff3b0', '#facc15'] : tk > 0.3 ? ['#a7f3c0', '#22c55e'] : ['#fecaca', '#ef4444']; g = ctx.createLinearGradient(0, TOP - 4, 0, TOP); g.addColorStop(0, tc[0]); g.addColorStop(1, tc[1]);
       ctx.save(); ctx.shadowColor = tc[1]; ctx.shadowBlur = 8 * view; rr(0, TOP - 4, Math.max(0.1, W * tk), 4, 2); ctx.fillStyle = g; ctx.fill(); ctx.restore();
     }
-    if (P.state === 'run' && P.wait > 0.6 && P.src !== 'nota') HD.pill('Müzik sizi bekliyor, yazmaya devam edin', W / 2, TOP + 28, 15, '#fff', 'center', '#ff6b6b');
+    if (P.state === 'run' && !P.msg && P.wait > 0.6 && P.src !== 'nota') HD.pill('Müzik sizi bekliyor, yazmaya devam edin', W / 2, TOP + 28, 15, '#fff', 'center', '#ff6b6b');
     // piyano
     [false, true].forEach(function (blk) {
       for (m = P.lo; m <= P.hi; m++) {
@@ -210,7 +214,7 @@
 
   // ------------------------------------------------------------------ çalma
   function sound(i) { // şarkının i. notası ve gerekiyorsa eşliği
-    var n = P.notes[i], beat = 60 / P.song.bpm;
+    var n = P.notes[i], beat = 60 / P.song.bpm / P.rate;
     tone(n.a || n.m, n.bar ? 1 : 0.86, (n.l || n.d) * beat + 0.9); hit(n.m, black(n.m) ? '#a78bfa' : P.color); P.lastM = n.m;
     if (n.chNew) { tone(n.ch.bas, 0.62, 2.6); n.ch.ses.forEach(function (m) { tone(m, 0.26, 2.2); }); }
     if (P.rich) tone((n.a || n.m) + 12, 0.24, (n.l || n.d) * beat + 0.6); // hedeften hızlı yazınca tempo değil, ses zenginleşir
@@ -225,7 +229,7 @@
     var exp = P.text[P.p], now = performance.now(), dt = P.lastT ? now - P.lastT : 0, ok = ch === exp;
     if (P.src !== 'nota' && exp !== ' ' && (!P.wrong || ok)) APP.recordStat(APP.user(), exp, ok && !P.wrong, dt); // aynı harfte tekrarlanan yanlışlar bir kez sayılır
     press(ch, !ok);
-    if (!ok) { P.errs++; P.wrong = true; thud(); return; }
+    if (!ok) { takildi(); P.errs++; P.wrong = true; thud(); return; }
     P.lastT = now; P.wrong = false; P.ok++; P.p++;
     if (P.src !== 'nota') { sustain(dt); fillText(); }
   }
@@ -236,7 +240,7 @@
   }
   // Şarkının saati: her zaman aynı hızda ilerler ya da durur, asla hızlanmaz
   function clock(dt) {
-    var beat = P.beat + dt * P.song.bpm / 60, N = P.notes, go = true;
+    var beat = P.beat + dt * P.song.bpm / 60 * P.rate, N = P.notes, go = true;
     if (P.state === 'run') {
       if (P.src === 'nota') { // basılmamış notanın önüne geçilmez
         if (P.p < N.length && beat >= N[P.p].s) { beat = N[P.p].s; go = false; }
@@ -245,7 +249,7 @@
         if (P.tank <= 0) { beat = P.beat; go = false; }
       }
       var w = P.wait, sus = P.src === 'nota' ? 0.6 : 0.01; P.wait = go ? 0 : w + dt;
-      if (w < sus && P.wait >= sus) silence(0.12); // çınlayan notalar da yumuşakça susar
+      if (w < sus && P.wait >= sus) { silence(0.12); takildi(); } // çınlayan notalar da yumuşakça susar
       if (!go) P.stall += dt;
     }
     P.beat = beat;
@@ -265,22 +269,55 @@
     kb = APP.user().layout; APP.renderKeyboard($('#pn-keyboard'), kb); hl = []; hintCh = undefined;
     $('#screen-piano .game-kb').style.cssText = $('.kb-area').style.cssText; // ana ekranda seçilen klavye rengi
     P.state = state; $('#pn-demo').classList.toggle('hidden', !!P.free); $('#pn-demo').textContent = state === 'demo' ? 'Dinlemeyi bitir' : 'Önce dinle';
-    fit(); hud(); draw(); if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); }
+    isBar(); fit(); hud(); draw(); if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); }
     focus();
   }
-  function play(id, demo) {
+  // ------------------------------------------------------------------ çalışma modu: yavaş çalma ve bölüm tekrarı
+  var ORAN = [0.5, 0.6, 0.75, 0.9, 1], cal = { rate: 1, sec: -1, up: true }; // sec: tekrarlanan bölüm, -1 şarkının tamamı
+  function bolumler(n) { // ölçü başlarından ayrılan, en az 8 notalık bölümler: [ilk, son)
+    var out = [], a = 0, i; for (i = 1; i < n.length; i++) if (n[i].bar && i - a >= 8) { out.push([a, i]); a = i; }
+    if (out.length && n.length - a < 6) out[out.length - 1][1] = n.length; else out.push([a, n.length]); return out;
+  }
+  function zorluk(id) { var z = pdata().zor || (pdata().zor = {}); return z[id] || (z[id] = []); }
+  function enZor(id) { var z = zorluk(id), b = -1; z.forEach(function (v, i) { if (v >= 0.15 && (b < 0 || v > z[b])) b = i; }); return b; }
+  function ogren() { // nota başına yanlış ve duraklama; eski turların etkisi yarıya iner
+    var z = zorluk(P.song.id); P.cuts.forEach(function (c, i) {
+      var top = 0, say = 0; P.notes.forEach(function (n) { if (n.no >= c[0] && n.no < c[1]) { say++; top += n.z || 0; } });
+      if (say) z[i] = Math.round((z[i] == null ? top / say : z[i] * 0.5 + top / say * 0.5) * 100) / 100;
+    }); APP.save();
+  }
+  function takildi() { var n = P.notes[Math.min(P.notes.length - 1, P.src === 'nota' ? P.p : P.i)]; if (n) n.z = (n.z || 0) + 1; }
+  function tekrar() { // bölüm bitti: temizse hızlan, ara vermeden başa dön
+    var ok = acc() >= 95 && flow() >= 90, i = ORAN.indexOf(cal.rate), was = P, msg = 'Bir daha: %' + Math.round(acc()) + ' doğruluk';
+    if (ok) { msg = 'Temiz çaldınız!'; if (cal.up && i < ORAN.length - 1) { cal.rate = ORAN[i + 1]; msg += ' Hız %' + Math.round(cal.rate * 100); } else if (cal.rate === 1) msg = 'Bölüm hazır! Tam hızda temiz çaldınız.'; }
+    play(was.song.id, false, was); P.tur = was.tur + 1; P.msg = { s: msg, t: 2.6, ok: ok }; isBar();
+  }
+  function isBar() {
+    var bar = $('#pn-work'); bar.classList.toggle('hidden', !!P.free); if (P.free) return; var z = enZor(P.song.id);
+    $('#pn-rate').innerHTML = ORAN.map(function (r) { return '<option value="' + r + '"' + (r === cal.rate ? ' selected' : '') + '>%' + Math.round(r * 100) + '</option>'; }).join('');
+    $('#pn-sec').innerHTML = '<option value="-1">Tüm şarkı</option>' + P.cuts.map(function (c, i) { return '<option value="' + i + '"' + (i === cal.sec ? ' selected' : '') + '>Bölüm ' + (i + 1) + (i === z ? ' (zorlandığınız)' : '') + '</option>'; }).join('');
+    $('#pn-up').checked = cal.up;
+  }
+  function calis(sec, rate) { cal.sec = sec; if (rate) cal.rate = rate; play(P.song.id); }
+
+  function play(id, demo, once) { // once: bölüm tekrarında bir önceki tur
     var p = pdata(), song = songById(id), notes = song.kendi ? window.MIDI.coz(song.kendi) : window.sarkiCoz(song), es = song.kendi ? window.MIDI.eslik(song.kendi) : [], nota = p.src === 'nota', e = notes[notes.length - 1], len = e.s + e.d;
     es.forEach(function (n) { len = Math.max(len, n.s + n.d); });
     function iki(a) { return a.concat(a.map(function (n) { return Object.assign({}, n, { s: n.s + len }); })); }
-    if (!nota && len * 60 / song.bpm < 45) { notes = iki(notes); es = iki(es); len *= 2; } // kısa şarkı iki kez çalar
-    P = { song: song, src: p.src, lesson: lessonNo(), pace: pace(), notes: notes, end: len, eslik: es, j: 0, text: '', color: song.renk, i: 0, p: 0, beat: 0, cam: 0, scroll: 0, t: 0, ok: 0, errs: 0, tank: 0, cap: 1, avg: 60 / pace(), stall: 0, wait: 0, rich: false, lastT: 0, wrong: false };
-    if (nota) { var nk = noteKeys(APP.user().layout); P.text = notes.map(function (x) { return nk.byNote[x.m]; }).join(''); } else { P.next = textSource(p.src, P.lesson); fillText(); }
+    var cuts = bolumler(notes), sec = cal.sec < cuts.length ? cal.sec : (cal.sec = -1); notes.forEach(function (n, i) { n.no = i; });
+    if (sec >= 0) {
+      var s0 = notes[cuts[sec][0]].s, s1 = cuts[sec][1] < notes.length ? notes[cuts[sec][1]].s : len, kay = function (n) { return Object.assign({}, n, { s: n.s - s0 }); };
+      notes = notes.slice(cuts[sec][0], cuts[sec][1]).map(kay); notes[0].chNew = !!notes[0].ch; es = es.filter(function (n) { return n.s >= s0 - 1e-6 && n.s < s1 - 1e-6; }).map(kay); len = s1 - s0;
+    } else if (!nota && len * 60 / song.bpm < 45) { notes = iki(notes); es = iki(es); len *= 2; } // kısa şarkı iki kez çalar
+    P = { cuts: cuts, sec: sec, rate: cal.rate, work: sec >= 0 || cal.rate < 1, tur: 1, song: song, src: p.src, lesson: lessonNo(), pace: pace(), notes: notes, end: len, eslik: es, j: 0, text: '', color: song.renk, i: 0, p: 0, beat: 0, cam: 0, scroll: 0, t: 0, ok: 0, errs: 0, tank: 0, cap: 1, avg: 60 / pace(), stall: 0, wait: 0, rich: false, lastT: 0, wrong: false };
+    if (nota) { var nk = noteKeys(APP.user().layout); P.text = notes.map(function (x) { return nk.byNote[x.m]; }).join(''); } else { P.next = once ? once.next : textSource(p.src, P.lesson); if (once) { P.text = once.text.slice(once.p); P.avg = once.avg; } fillText(); }
     if (nota && !demo) { P.beat = notes[0].s; while (es[P.j] && es[P.j].s < P.beat - 1e-6) P.j++; } // ilk tuşta ezgi başlasın, giriş beklenmesin
     var ms = notes.map(function (n) { return n.m; }); setRange(Math.min.apply(null, ms), Math.max.apply(null, ms));
     var y = 0; notes.forEach(function (n) { n.y = y; n.h = 23 + 18 * Math.min(2, n.d); y += n.h; }); // uzun notalar uzun görünür, ama sıradaki harfler hep ekranda kalır
     if (p.src === 'nota') P.labels = noteKeys(APP.user().layout).byNote;
     $('#pn-title').textContent = song.ad + ' • ' + SRC[p.src][0] + (usesLesson(p.src) ? ' (Ders ' + P.lesson + ')' : '');
     $('#pn-how').textContent = p.src === 'nota' ? 'Tuşların üstündeki harf o notayı çalar. En çok 3 nota önden basabilirsiniz.' : 'Şarkı kendi ritminde çalar. Yazmayı bırakırsanız müzik de durur, devam edince kaldığı yerden sürer.';
+    if (once) { P.state = 'run'; return; }
     open(demo ? 'demo' : 'ready');
   }
   function free() {
@@ -312,18 +349,20 @@
 
   function stars(k) { return '★★★'.slice(0, k) + '☆☆☆'.slice(0, 3 - k); }
   function finish() {
+    ogren(); if (P.sec >= 0) { tekrar(); return; }
     P.state = 'over'; P.endAt = performance.now();
     var p = pdata(), a = acc(), fl = flow(), sp = P.src === 'nota' ? 0 : Math.round(P.ok / Math.max(1, P.t) * 60), st = 1 + (a >= 95 ? 1 : 0) + (fl >= 90 ? 1 : 0), old = p.songs[P.song.id] || { st: 0, sp: 0, n: 0 };
-    p.songs[P.song.id] = { st: Math.max(old.st, st), sp: Math.max(old.sp, sp), n: old.n + 1 }; APP.save();
-    $('#pn-over-title').innerHTML = esc(P.song.ad) + ' tamamlandı! <span class="stars">' + stars(st) + '</span>';
-    var rows = [['Doğruluk', '<b>%' + String(a).replace('.', ',') + '</b> <small>%95 ve üstü bir yıldız</small>'], ['Kesintisiz müzik', '<b>%' + fl + '</b> <small>%90 ve üstü bir yıldız</small>']];
-    if (P.src !== 'nota') rows.push(['Hız', '<b>' + sp + '</b> kar/dk ' + (old.n && sp > old.sp ? '<b class="rec">Yeni rekor!</b>' : '<small>rekorunuz ' + Math.max(old.sp, sp) + '</small>')], ['Hedef hız', P.pace + ' kar/dk' + (fl >= 90 && a >= 95 && P.pace < HIZ[HIZ.length - 1] ? ' <small>rahat geçtiniz, sıradaki hedef ' + HIZ[HIZ.indexOf(P.pace) + 1] + '</small>' : '')]);
+    if (!P.work) p.songs[P.song.id] = { st: Math.max(old.st, st), sp: Math.max(old.sp, sp), n: old.n + 1 }; APP.save();
+    $('#pn-over-title').innerHTML = esc(P.song.ad) + (P.work ? ', %' + Math.round(P.rate * 100) + ' hızda çalışma turu bitti' : ' tamamlandı! <span class="stars">' + stars(st) + '</span>');
+    var z = P.cuts.length > 1 ? enZor(P.song.id) : -1, hb = $('#pn-hard'); hb.classList.toggle('hidden', z < 0); hb.textContent = 'Zor bölümü çalış (' + (z + 1) + ')'; if (P.work) st = 0;
+    var rows = P.work ? [['Doğruluk', '<b>%' + String(a).replace('.', ',') + '</b>'], ['Kesintisiz müzik', '<b>%' + fl + '</b>'], ['Çalışma', '<small>Yavaş turda yıldız verilmez. Hazır olunca %100 hızla çalın.</small>']] : [['Doğruluk', '<b>%' + String(a).replace('.', ',') + '</b> <small>%95 ve üstü bir yıldız</small>'], ['Kesintisiz müzik', '<b>%' + fl + '</b> <small>%90 ve üstü bir yıldız</small>']];
+    if (P.src !== 'nota' && !P.work) rows.push(['Hız', '<b>' + sp + '</b> kar/dk ' + (old.n && sp > old.sp ? '<b class="rec">Yeni rekor!</b>' : '<small>rekorunuz ' + Math.max(old.sp, sp) + '</small>')], ['Hedef hız', P.pace + ' kar/dk' + (fl >= 90 && a >= 95 && P.pace < HIZ[HIZ.length - 1] ? ' <small>rahat geçtiniz, sıradaki hedef ' + HIZ[HIZ.indexOf(P.pace) + 1] + '</small>' : '')]);
     $('#pn-over-rows').innerHTML = rows.map(function (r) { return '<div class="go-row"><span>' + r[0] + '</span><span>' + r[1] + '</span></div>'; }).join('');
     var me = P; setTimeout(function () { // son nota tınlasın, sonra sonuç gelsin
       if (P !== me || !active()) return; $('#pn-over').classList.remove('hidden'); if (st > old.st) APP.SND.applause();
     }, 1300);
   }
-  function nextSong() { var L = window.SARKILAR, i = L.indexOf(P.song); play(L[(i + 1) % L.length].id); }
+  function nextSong() { cal.sec = -1; cal.rate = 1; var L = window.SARKILAR, i = L.indexOf(P.song); play(L[(i + 1) % L.length].id); }
 
   // ------------------------------------------------------------------ şarkı listesi
   var dersNo = null, dersKey = '';
@@ -333,7 +372,7 @@
   }
   function menu() {
     var s = APP.session(), id = P && P.song && P.song.id; if (s && s.state === 'running') APP.pause();
-    silence(); P = null; APP.show('screen-piano'); $('#piano-play').classList.add('hidden'); $('#piano-menu').classList.remove('hidden'); render();
+    silence(); P = null; cal.sec = -1; cal.rate = 1; APP.show('screen-piano'); $('#piano-play').classList.add('hidden'); $('#piano-menu').classList.remove('hidden'); render();
     var b = $('#piano-songs [data-song="' + (id || 'yildiz') + '"]'); if (b) b.focus({ preventScroll: true });
   }
   function render() {
@@ -399,6 +438,10 @@
     dosya.addEventListener('change', function () { var f = dosya.files[0]; dosya.value = ''; midiAl(f); });
     $('#screen-piano').addEventListener('dragover', function (e) { e.preventDefault(); });
     $('#screen-piano').addEventListener('drop', function (e) { e.preventDefault(); if (!P && !APP.modalOpen()) midiAl(e.dataTransfer.files[0]); });
+    $('#pn-rate').addEventListener('change', function (e) { cal.rate = +e.target.value; play(P.song.id); });
+    $('#pn-sec').addEventListener('change', function (e) { calis(+e.target.value); });
+    $('#pn-up').addEventListener('change', function (e) { cal.up = e.target.checked; focus(); });
+    $('#pn-hard').addEventListener('click', function () { calis(enZor(P.song.id), 0.75); });
     $('#pn-demo').addEventListener('click', function () { if (P.state === 'demo') restart(); else if (P.state !== 'over') play(P.song.id, true); });
     $('#pn-resume').addEventListener('click', resume); $('#pn-restart').addEventListener('click', restart); $('#pn-quit').addEventListener('click', menu);
     $('#pn-next').addEventListener('click', nextSong); $('#pn-again').addEventListener('click', restart); $('#pn-menu').addEventListener('click', menu);
@@ -407,4 +450,5 @@
     $('#piano-lesson').addEventListener('change', function (e) { dersNo = +e.target.value; render(); });
     $('#piano-pace').addEventListener('change', function (e) { pdata().pace = +e.target.value; APP.save(); });
   });
+  APP.PIYANO = { tone: tone, thud: thud, noteKeys: noteKeys, black: black, keys: keys }; // ağda piyano (piyanoag.js)
 })();

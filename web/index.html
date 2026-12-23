@@ -64,14 +64,14 @@
     <svg class="bg-keyboard" viewBox="0 0 520 600" aria-hidden="true"></svg>
     <canvas class="splash-beam" id="splash-beam" width="1920" height="1080" aria-hidden="true"></canvas>
     <div class="logo splash-logo"><span class="logo-word">10 PARMAK KLAVYE</span></div>
-    <span class="splash-ver">Sürüm 2.1</span>
+    <span class="splash-ver">Sürüm 2.2</span>
     <button class="splash-go" id="splash-go">Geçmek için tıklayın</button>
   </section>
 
   <!-- ===== Kullanıcı seçimi ===== -->
   <section id="screen-users" class="screen">
     <svg class="bg-keyboard" viewBox="0 0 520 600" aria-hidden="true"></svg>
-    <div class="logo users-logo"><span class="logo-grid"></span><span class="logo-word">10 PARMAK</span><span class="logo-sub">on parmak klavye • Sürüm 2.1</span></div>
+    <div class="logo users-logo"><span class="logo-grid"></span><span class="logo-word">10 PARMAK</span><span class="logo-sub">on parmak klavye • Sürüm 2.2</span></div>
     <header class="toolbar">
       <button class="tb" data-act="user-add" title="Kullanıcı ekle"><svg><use href="#i-plus"/></svg><span class="lbl">Kullanıcı ekle</span></button>
       <button class="tb" data-act="user-del" title="Kullanıcı sil"><svg><use href="#i-minus"/></svg><span class="lbl">Kullanıcı sil</span></button>
@@ -174,7 +174,7 @@
       <div class="field lesson-field"><span>Oyunlar</span></div>
       <div class="field user-field"><span id="games-user"></span></div>
       <div id="games-grid"></div>
-      <button type="button" id="net-open"><svg><use href="#i-g-race"/></svg><span><b>Ağda yarış</b> Aynı ağda 2-4 kişi: araba yarışı, duvar yık, düşen kelimeler, balon patlat</span></button>
+      <button type="button" id="net-open"><svg><use href="#i-g-race"/></svg><span><b>Ağda yarış</b> Aynı ağda 2-4 kişi: yarışlar, duvar, balon, piyano düellosu ve birlikte çalma</span></button>
       <div class="gopts">
         <span>Kelimeler:
           <label><input type="radio" name="gset" value="ogrendigim"> Dersin harf ve kelimeleri</label>
@@ -252,11 +252,12 @@
     <div id="piano-play" class="hidden">
       <div class="field lesson-field"><span id="pn-title"></span></div>
       <div class="field user-field"><span id="pn-score"></span></div>
+      <div id="pn-work"><b>Çalışma</b><label>Şarkı hızı <select id="pn-rate"></select></label><label>Bölüm <select id="pn-sec"></select></label><label title="Bölümü %95 doğrulukla ve durmadan çalınca hız bir basamak artar"><input type="checkbox" id="pn-up"> Temiz çalınca hızlan</label></div>
       <div id="piano-area">
         <canvas id="piano-canvas"></canvas>
         <div class="game-ov hidden" id="pn-pause"><span class="txt">Duraklatıldı</span><button class="txtbtn" id="pn-resume">Devam (Esc)</button><button class="txtbtn" id="pn-restart">Yeniden başla</button><button class="txtbtn" id="pn-quit">Şarkılar</button></div>
         <div class="game-ov hidden" id="pn-over"><div class="go-box"><h3 id="pn-over-title"></h3><div id="pn-over-rows"></div>
-          <div class="go-btns"><button class="txtbtn" id="pn-next">Sıradaki şarkı (Enter)</button><button class="txtbtn" id="pn-again">Tekrar çal</button><button class="txtbtn" id="pn-menu">Şarkılar (Esc)</button></div></div></div>
+          <div class="go-btns"><button class="txtbtn" id="pn-next">Sıradaki şarkı (Enter)</button><button class="txtbtn" id="pn-again">Tekrar çal</button><button class="txtbtn hidden" id="pn-hard"></button><button class="txtbtn" id="pn-menu">Şarkılar (Esc)</button></div></div></div>
         <div id="pn-caps" class="hidden">Caps Lock açık! Harfler büyük yazılıyor.</div>
       </div>
       <div class="game-side game-left"><small>Parmak</small><div id="pn-finger"></div><div id="pn-how"></div><button type="button" class="txtbtn" id="pn-demo">Önce dinle</button></div>
@@ -300,5 +301,6 @@
 <script src="js/sarkilar.js"></script>
 <script src="js/midi.js"></script>
 <script src="js/piyano.js"></script>
+<script src="js/piyanoag.js"></script>
 </body>
 </html>
