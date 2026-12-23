@@ -1,17 +1,19 @@
 ﻿oturum: 2 explorer: 1 Microsoft Windows Server 2025 Datacenter
-t1 :: msedge | Chrome_WidgetWin_2 | Translate page from Turkish? | kimlik=(0) | simge=(0) | komut=(0)
-t1 :: msedge | Chrome_WidgetWin_1 | 10 Parmak | kimlik=MSEdge._/D:/a/10-parmak/web/index.html | simge=(0) | komut=(0)
-  WM_GETICON 0 = 393857
-  WM_GETICON 1 = 328335
-  WM_GETICON 2 = 393857
-t1 :: WindowsTerminal | CASCADIA_HOSTING_WINDOW_CLASS | C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent | kimlik=(0) | simge=(0) | komut=(0)
-t1 :: explorer | Progman | Program Manager | kimlik=(0) | simge=(0) | komut=(0)
-t2 :: msedge | Chrome_WidgetWin_2 | Translate page from Turkish? | kimlik=(0) | simge=(0) | komut=(0)
-t2 :: msedge | Chrome_WidgetWin_1 | 10 Parmak | kimlik=MSEdge._/D:/a/10-parmak/web/index.html | simge=(0) | komut=(0)
-  WM_GETICON 0 = 393857
-  WM_GETICON 1 = 328335
-  WM_GETICON 2 = 393857
-t2 :: WindowsTerminal | CASCADIA_HOSTING_WINDOW_CLASS | C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent | kimlik=(0) | simge=(0) | komut=(0)
-t2 :: explorer | Progman | Program Manager | kimlik=(0) | simge=(0) | komut=(0)
-C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File D:\a\10-parmak\10-parmak\ag_yardimcisi.ps1 -Port 50382 -Anahtar 26365x13695x9178x25243
-"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"  --app="file:///D:/a/10-parmak/10-parmak/web/index.html#ag=50382.26365x13695x9178x25243" 
+A-eski :: WindowsTerminal | CASCADIA_HOSTING_WINDOW_CLASS | C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent | kimlik=(0) | simge=(0) | komut=(0)
+A-eski :: explorer | Progman | Program Manager | kimlik=(0) | simge=(0) | komut=(0)
+B-sekme :: msedge | Chrome_WidgetWin_2 | Translate page from Turkish? | kimlik=(0) | simge=(0) | komut=(0)
+B-sekme :: msedge | Chrome_WidgetWin_1 | 10 Parmak - Profile 1 - Microsoft​ Edge | kimlik=MSEdge | simge=C:\Users\runneradmin\AppData\Local\Microsoft\Edge\User Data\Default\Edge Profile.ico,0 | komut="C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe" --profile-directory=Default
+  WM_GETICON 0 = 0
+  WM_GETICON 1 = 0
+  WM_GETICON 2 = 0
+B-sekme :: WindowsTerminal | CASCADIA_HOSTING_WINDOW_CLASS | C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent | kimlik=(0) | simge=(0) | komut=(0)
+B-sekme :: explorer | Progman | Program Manager | kimlik=(0) | simge=(0) | komut=(0)
+Masaustune "10 Parmak" kisayolu kondu. 
+kisayol: D:\a\10-parmak\10-parmak\10 Parmak.cmd | D:\a\10-parmak\10-parmak\web\img\10parmak.ico,0
+C-yeni :: msedge | Chrome_WidgetWin_2 | Translate page from Turkish? | kimlik=(0) | simge=(0) | komut=(0)
+C-yeni :: msedge | Chrome_WidgetWin_1 | 10 Parmak | kimlik=MSEdge._/D:/a/10-parmak/web/index.html | simge=(0) | komut=(0)
+  WM_GETICON 0 = 328240
+  WM_GETICON 1 = 459246
+  WM_GETICON 2 = 328240
+C-yeni :: WindowsTerminal | CASCADIA_HOSTING_WINDOW_CLASS | C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent | kimlik=(0) | simge=(0) | komut=(0)
+C-yeni :: explorer | Progman | Program Manager | kimlik=(0) | simge=(0) | komut=(0)
