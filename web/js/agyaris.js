@@ -8,7 +8,7 @@
   var MAX = 4;
   var COLORS = [['#ff9d92', '#cc140b'], ['#9cccff', '#0b4fc4'], ['#a6f09e', '#129b1b'], ['#ffe58a', '#e79a12']];
   var KINDS = { yaris: 'Araba yarışı', duvar: 'Duvar yık' };
-  var BRICKS = { 120: 12, 240: 20, 420: 28 }; // duvardaki blok sayısı (yıkılanlar 32 bitlik sayıda tutulur)
+  var BRICKS = { 120: 70, 240: 110, 420: 160 }; // duvardaki yaklaşık tuğla (harf) sayısı
   var LENS = { 120: 'Kısa', 240: 'Orta', 420: 'Uzun' };
   var ERR = {
     dolu: 'Bu yarış dolu. En çok 4 kişi yarışabilir.', basladi: 'Bu yarış başlamış. Bitince yeniden deneyin.', yok: 'Yarışı kuran kişi yarışı kapattı.',
@@ -51,7 +51,7 @@
   function num(v, a, b) { v = +v; return v >= a && v <= b ? v : a; }
   function cleanPlayer(d) {
     if (!d || typeof d !== 'object') return null;
-    return { n: String(d.n || 'Oyuncu').slice(0, 20), i: num(d.i, 0, 5000), e: num(d.e, 0, 99999), f: num(d.f, 0, 36e5), rn: num(d.rn, 0, 1e6), m: num(d.m, 0, 0x7fffffff), c: num(d.c, 0, 1100), kb: String(d.kb || '').slice(0, 2) };
+    return { n: String(d.n || 'Oyuncu').slice(0, 20), i: num(d.i, 0, 5000), e: num(d.e, 0, 99999), f: num(d.f, 0, 36e5), rn: num(d.rn, 0, 1e6), b: Array.isArray(d.b) ? d.b.slice(0, 16).map(function (v) { return Math.round(num(v, 0, 100)); }) : [], kb: String(d.kb || '').slice(0, 2) };
   }
   function cleanMeta(m) {
     if (!m || ['oda', 'yaris', 'sonuc'].indexOf(m.st) < 0) return null;
@@ -64,7 +64,7 @@
   function enter(host, ip) {
     var u = APP.user();
     R = { host: host, ip: ip, id: rid(10), key: rid(20), off: 0, rtt: [], fails: 0, players: {}, rn: 0, race: null, joined: host,
-      my: { n: u.name.slice(0, 20), i: 0, e: 0, f: 0, rn: 0, m: 0, c: 0, kb: u.layout === 'f' ? 'F' : 'Q' },
+      my: { n: u.name.slice(0, 20), i: 0, e: 0, f: 0, rn: 0, b: [], kb: u.layout === 'f' ? 'F' : 'Q' },
       meta: host ? { st: 'oda', g: 'yaris', rn: 0, n: K.reached(), len: 240, text: '', at: 0, ids: [], res: [] } : null };
     schedule(0);
   }
@@ -114,7 +114,7 @@
   function begin() {
     var ids = Object.keys(R.players).slice(0, MAX), m = R.meta;
     if (ids.length < 2) return;
-    m.text = m.g === 'duvar' ? K.wallWords(m.n, BRICKS[m.len]).join(' ') : K.streamText(m.n, m.len); m.rn++; m.at = Math.round(hostNow() + 5500); m.ids = ids; m.res = []; m.st = 'yaris';
+    m.text = m.g === 'duvar' ? K.wallTexts(m.n, BRICKS[m.len]).join('\n') : K.streamText(m.n, m.len); m.rn++; m.at = Math.round(hostNow() + 5500); m.ids = ids; m.res = []; m.st = 'yaris';
     R.last = {}; ids.forEach(function (id) { R.last[id] = R.players[id]; });
     onState(); schedule(0);
   }
@@ -136,37 +136,35 @@
   // ------------------------------------------------------------------ yarış ekranı
   // Yarış ekranında oyuncuların duvarları: solda büyük olarak kendi duvarı, sağda diğerleri
   function wallGame(m, race, H) { // H: startRace yardımcıları
-    var DV = APP.DUVAR, words = m.text.split(' '), me = new K.Wall(words), others = m.ids.filter(function (id) { return id !== R.id; });
-    var A = DV.build(words, K.MY[0], K.MY[1], K.MY[2], K.MY[3]), step = K.HIS[3] / others.length, B = {};
-    others.forEach(function (id, i) { B[id] = DV.build(words, K.HIS[0], K.HIS[1] + i * step, K.HIS[2], step - (i < others.length - 1 ? 20 : 0)); });
+    var DV = APP.DUVAR, texts = m.text.split('\n'), me = new K.Wall(texts), none = texts.map(function () { return 0; }), others = m.ids.filter(function (id) { return id !== R.id; });
+    var A = DV.build(texts, K.MY[0], K.MY[1], K.MY[2], K.MY[3]), step = K.HIS[3] / others.length, B = {};
+    others.forEach(function (id, i) { B[id] = DV.build(texts, K.HIS[0], K.HIS[1] + i * step, K.HIS[2], step - (i < others.length - 1 ? 20 : 0)); });
     race.len = me.len;
     return {
-      title: 'Duvar yık', unit: 'harf', after: true, how: 'Duvardan istediğiniz kelimeyi yazın, her harfte tuğlaları kopar. Bırakmak için Backspace. Duvarını ilk yıkan kazanır.',
-      score: function () { return me.chars(); },
+      title: 'Duvar yık', unit: 'harf', after: true, space: true, how: 'Her renk bir cümle. Birini seçip yazın, her harfte tuğlası düşer. Bırakmak için Backspace. İlk yıkan kazanır.',
+      score: function () { return me.done; },
       key: function (ch) {
-        me.key(ch, function (i) { R.my.m |= 1 << i; });
-        share(); if (!me.left) H.finish();
+        me.key(ch); R.my.i = me.done; R.my.b = me.prog.slice(); if (!me.left) H.finish();
       },
-      back: function () { if (R && !R.my.f) { me.release(); share(); } },
+      back: function () { if (R && !R.my.f) { me.release(); } },
       hint: function () { return me.hint(); }, typed: function () { return me.typed(); },
       draw: function () {
         DV.scene();
-        K.text('Sizin duvarınız: ' + me.left + ' blok', K.MY[0], 14, 13, K.ink(), 'left', true);
-        DV.draw(A, me.up, me.cur, me.buf.length, true);
+        K.text('Sizin duvarınız: ' + me.left + ' tuğla', K.MY[0], 14, 13, K.ink(), 'left', true);
+        DV.draw(A, me.prog, me.cur, true);
         others.forEach(function (id, i) {
-          var p = H.info(id), mask = p ? p.m : 0, up = words.map(function (w, k) { return !(mask >> k & 1); });
-          var state = p && p.f ? '🏁 ' + sec(p.f) : R && !R.players[id] ? 'ayrıldı' : up.filter(Boolean).length + ' blok';
+          var p = H.info(id), prog = p && p.b && p.b.length === texts.length ? p.b : none;
+          var state = p && p.f ? '🏁 ' + sec(p.f) : R && !R.players[id] ? 'ayrıldı' : (me.len - (p ? p.i : 0)) + ' tuğla';
           K.text(H.names[id].slice(0, 16) + ': ' + state, K.HIS[0], K.HIS[1] + i * step - (i ? 10 : 14), 12, K.ink(), 'left', true);
-          DV.draw(B[id], up, p && p.c ? (p.c >> 5) - 1 : -1, p ? p.c & 31 : 0);
+          DV.draw(B[id], prog, -1);
         });
         if (R && R.my.f) K.text('Duvarınızı yıktınız! ' + H.place() + '. sıradasınız.', K.MY[0] + K.MY[2] / 2, 130, 18, K.ink(), 'center', true);
       }
     };
-    function share() { R.my.i = me.chars(); R.my.c = me.cur < 0 ? 0 : (me.cur + 1) << 5 | me.buf.length; }
   }
   function startRace() {
     var m = R.meta, st = new K.Stream(0, 0, m.text), len = m.text.length, shown = {}, G, names = {};
-    R.rn = m.rn; R.my.rn = m.rn; R.my.i = R.my.e = R.my.f = R.my.m = R.my.c = 0;
+    R.rn = m.rn; R.my.rn = m.rn; R.my.i = R.my.e = R.my.f = 0; R.my.b = [];
     var race = R.race = { rn: m.rn, shown: false, len: len };
     m.ids.forEach(function (id) { shown[id] = 0; names[id] = (R.players[id] || R.my).n; });
     function info(id) { var p = id === R.id ? R.my : R.players[id]; return p && p.rn === m.rn ? p : null; }
@@ -254,7 +252,7 @@
       body.className = '';
       body.innerHTML = '<div class="np"><h4>Yarış kur</h4><p>Bir kişi yarışı kurar, diğerleri kendi bilgisayarlarından katılır. En az 2, en çok 4 kişi yarışır.</p>' +
         '<p>İlk seferde Windows izin sorabilir: <b>Evet</b> deyin. Bu izin yalnızca bu programın yarış kapısını, yalnızca kendi ağınızdaki bilgisayarlara açar.</p>' +
-        '<button class="txtbtn big go" id="net-host">Yarış kur</button><p><small>' + (g.races ? 'Şimdiye kadar ' + g.races + ' ağ yarışına katıldınız, ' + g.wins + ' kez birinci oldunuz.' : 'Diğer bilgisayarlarda da 10 Parmak 1.5 kurulu ve açık olmalı.') + '</small></p></div>' +
+        '<button class="txtbtn big go" id="net-host">Yarış kur</button><p><small>' + (g.races ? 'Şimdiye kadar ' + g.races + ' ağ yarışına katıldınız, ' + g.wins + ' kez birinci oldunuz.' : 'Diğer bilgisayarlarda da 10 Parmak 1.8 kurulu ve açık olmalı.') + '</small></p></div>' +
         '<div class="np"><h4>Yarışa katıl</h4><p id="net-scan"></p><div id="net-rooms"></div><button class="txtbtn" id="net-rescan" style="align-self:flex-start">Yeniden ara</button>' +
         '<p style="margin-top:auto"><small>Listede çıkmazsa yarışı kuranın ekranında yazan adresi girin:</small></p><div class="nrow"><input type="text" id="net-ip" maxlength="15" placeholder="192.168.1.34" aria-label="Yarış adresi"><button class="txtbtn" id="net-join">Katıl</button></div></div>';
       $('#net-host').addEventListener('click', host); $('#net-rescan').addEventListener('click', search);
@@ -305,7 +303,7 @@
       var p = R.players[ids[i]];
       seats += p ? '<div class="nseat"><i style="background:' + COLORS[i][1] + '"></i><b>' + esc(p.n) + '</b>' + (ids[i] === R.id ? ' (siz)' : '') + '<small>' + esc(p.kb) + ' klavye</small></div>' : '<div class="nseat empty"><i></i>Boş yer</div>';
     }
-    var busy = m.st !== 'oda', lens = Object.keys(LENS), size = function (l) { return LENS[l] + ' (' + (m.g === 'duvar' ? BRICKS[l] + ' blok' : l + ' harf') + ')'; }, sizeName = m.g === 'duvar' ? 'Duvar: ' : 'Metin: ';
+    var busy = m.st !== 'oda', lens = Object.keys(LENS), size = function (l) { return LENS[l] + ' (' + (m.g === 'duvar' ? BRICKS[l] + ' tuğla' : l + ' harf') + ')'; }, sizeName = m.g === 'duvar' ? 'Duvar: ' : 'Metin: ';
     var right = R.host ?
       '<h4>Yarış ayarları</h4><div class="nrow">Oyun: ' + Object.keys(KINDS).map(function (k) { return '<button class="txtbtn' + (k === m.g ? ' on' : '') + '" data-g="' + k + '">' + KINDS[k] + '</button>'; }).join('') + '</div><div class="nrow">Düzey: ' + Object.keys(APP.LEVELS).map(function (k) { return '<button class="txtbtn' + (APP.levelOf(m.n) === k ? ' on' : '') + '" data-lv="' + k + '">' + { acemi: 'Acemi', orta: 'Orta', ileri: 'İleri' }[k] + '</button>'; }).join('') +
       ' Seviye: <input type="number" id="net-lv" min="1" max="99" value="' + m.n + '"></div>' +
