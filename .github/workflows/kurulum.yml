@@ -1,76 +1,136 @@
-# Kurulum exe'sini GitHub'in Windows makinesinde uretir ve orada kurup dener. Yalnizca elle baslatilir.
-# Exe depoya eklenmez: imzasiz oldugu icin Defender 2.3 kurulumunu Trojan:Win32/Sabsik.FL.A!ml diye engelledi.
+# Kurulum exe'sini GitHub'in Windows makinesinde uretir, Defender ile tarar, kurup dener.
+# Yalnizca elle baslatilir. "yayinla" secilirse denenen dosyanin kendisi Releases sayfasina konur (depoya eklenmez).
 name: Kurulum dosyasi
 on:
   workflow_dispatch:
+    inputs:
+      yayinla:
+        description: Denemeler gecerse Releases sayfasinda yayinla
+        type: boolean
+        default: false
 permissions:
-  contents: read
+  contents: write
 concurrency: kurulum
 jobs:
   kurulum:
-    runs-on: windows-latest
-    timeout-minutes: 15
+    runs-on: windows-2025
+    timeout-minutes: 25
     defaults:
       run:
         shell: powershell
     steps:
       - uses: actions/checkout@v5
-      - name: Surumu oku
-        id: surum
-        run: |
-          $html = [IO.File]::ReadAllText("$pwd\web\index.html", [Text.Encoding]::UTF8)
-          if ($html -cnotmatch 'splash-ver">[^<]*?(\d+(\.\d+)+)<') { throw 'surum yok' }
-          $ad = "10_Parmak_Kurulum_$($Matches[1]).exe"
-          $yap = ('${{ github.event_name }}' -eq 'workflow_dispatch') -or -not (Test-Path $ad)
-          "surum=$($Matches[1])`nad=$ad`nyap=$("$yap".ToLower())" | Out-File $env:GITHUB_OUTPUT -Encoding ascii -Append
       - name: Uret
-        if: steps.surum.outputs.yap == 'true'
-        timeout-minutes: 5
+        id: uret
         run: |
-          if (Test-Path '${{ steps.surum.outputs.ad }}') { Remove-Item '${{ steps.surum.outputs.ad }}' }
-          powershell -NoProfile -ExecutionPolicy Bypass -File araclar\kurulum_olustur.ps1
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-      - name: Kurup dene
-        if: steps.surum.outputs.yap == 'true'
-        timeout-minutes: 5
+          .\araclar\kurulum_olustur.ps1
+          $exe = Get-Item 10_Parmak_Kurulum_*.exe
+          $exe.VersionInfo | Format-List FileDescription, ProductName, CompanyName, ProductVersion, FileVersion
+          "ad=$($exe.Name)`nsurum=$($exe.BaseName -replace '.*_')" | Out-File $env:GITHUB_OUTPUT -Encoding ascii -Append
+      - name: Defender ile tara
+        timeout-minutes: 12
         run: |
-          $hedef = "$env:LOCALAPPDATA\10Parmak"
-          $exe = Start-Process '.\${{ steps.surum.outputs.ad }}' -PassThru
-          # Kullanici gibi: kurulum sorusuna Evet, bitis penceresine Tamam (varsayilan dugmeler, Enter)
-          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-          function Pencere {
-            $kos = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ProcessIdProperty), $exe.Id
-            foreach ($w in [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', $kos)) {
-              $alt = @($w.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition))
-              "Pencere: $($w.Current.Name) | $(($alt | ForEach-Object { $_.Current.Name }) -join ' / ')" | Out-Host
-              $d = $alt | Where-Object { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' -and $_.Current.Name -match '^(&?Yes|&?Evet|OK|Tamam)$' } | Select-Object -First 1
-              if ($d) { try { $d.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() } catch { "$_" | Out-Host } }
-            }
+          $ErrorActionPreference = 'Continue'
+          # GitHub makinesinde diskler taramadan haric tutulabiliyor; once bunlari kaldir, bulut korumasini ac
+          $p = Get-MpPreference
+          "Haric tutulanlar: $($p.ExclusionPath -join ', ')"
+          if ($p.ExclusionPath) { Remove-MpPreference -ExclusionPath $p.ExclusionPath }
+          # Ornek gonderimi kapali (2): dosya Microsoft'a yuklenmez, yalniz bulut sorgusu yapilir
+          Set-MpPreference -MAPSReporting Advanced -SubmitSamplesConsent 2 -CloudBlockLevel High -CloudExtendedTimeout 50 -DisableRealtimeMonitoring $false -DisableIOAVProtection $false -DisableBehaviorMonitoring $false -DisableArchiveScanning $false
+          $mp = Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe" | Sort-Object FullName | Select-Object -Last 1 -ExpandProperty FullName
+          if (-not $mp) { $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" }
+          & $mp -SignatureUpdate
+          & $mp -ValidateMapsConnection
+          Get-MpComputerStatus | Format-List AMRunningMode, AMProductVersion, AntivirusSignatureVersion, RealTimeProtectionEnabled, IoavProtectionEnabled, BehaviorMonitorEnabled
+          Get-MpPreference | Format-List ExclusionPath, MAPSReporting, SubmitSamplesConsent, CloudBlockLevel
+          $d = "$env:USERPROFILE\Downloads\tarama"; New-Item -ItemType Directory -Force $d | Out-Null
+          function Tara($yol) {
+            # Tarayicidan inmis gibi isaretle
+            Set-Content -LiteralPath $yol -Stream Zone.Identifier -Value "[ZoneTransfer]`r`nZoneId=3`r`nHostUrl=https://github.com/"
+            & $mp -Scan -ScanType 3 -File $yol -DisableRemediation | Out-Host
+            $k = $LASTEXITCODE
+            Start-Sleep 15
+            $k -ne 0 -or -not (Test-Path -LiteralPath $yol)
           }
+          # Karsilastirma 1: zararsiz EICAR deneme dizisi. Yakalanmazsa tarayici calismiyordur.
+          try { [IO.File]::WriteAllText("$d\eicar.com", 'X5O!P%@AP[4\PZX54(P^)7CC)7}$' + 'EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*') } catch { "$_" }
+          $eicar = if (Test-Path "$d\eicar.com") { Tara "$d\eicar.com" } else { $true }
+          # Karsilastirma 2: kullanicinin bilgisayarinda engellenen eski 2.3 kurulumu
+          try { Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/sabribeyaz-bot/10-parmak/9e92baf8930c985f6c2638925bac8364184dff6d/10_Parmak_Kurulum_2.3.exe' -OutFile "$d\eski23.exe" } catch { "$_" }
+          $eski = if (Test-Path "$d\eski23.exe") { Tara "$d\eski23.exe" } else { 'indirilemedi' }
+          Copy-Item '${{ steps.uret.outputs.ad }}' $d
+          $yeni = Tara "$d\${{ steps.uret.outputs.ad }}"
+          "SONUC yakalandi mi: EICAR=$eicar, eski 2.3=$eski, yeni=$yeni"
+          Get-MpThreatDetection | Format-List ThreatID, Resources, ProcessName
+          Get-MpThreat | Format-List ThreatName, Resources
+          if ("$eicar" -ne 'True') { Write-Output '::warning::Defender deneme dizisini yakalamadi, tarama sonucu kanit degil' }
+          if ($yeni) { throw 'Defender yeni kurulumu yakaladi' }
+          exit 0
+      - name: Eski surumun ustune kur ve dene
+        timeout-minutes: 6
+        run: |
+          $hedef = "$env:LOCALAPPDATA\10Parmak"; $kayit = "$env:LOCALAPPDATA\10Parmak-Kayit\kullanicilar.txt"
           $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) '10 Parmak.lnk'
-          for ($i = 0; $i -lt 45 -and -not (Test-Path $lnk); $i++) { Start-Sleep 1; Pencere }
-          for ($i = 0; $i -lt 8 -and -not $exe.HasExited; $i++) { Start-Sleep 1; Pencere }
-          Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'cmd|powershell|Kurulum' } | ForEach-Object { "$($_.Name) $($_.CommandLine)".Substring(0, [Math]::Min(200, "$($_.Name) $($_.CommandLine)".Length)) }
-          if (-not (Test-Path $lnk)) { throw 'Masaustu kisayolu olusmadi' }
-          $hedefi = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk).TargetPath
-          if ($hedefi -ne "$hedef\10 Parmak.cmd") { throw "Kisayol yanlis: $hedefi" }
-          # Kurulan her dosya depodakiyle ayni mi
+          # Eski kurulum ve kullanici kaydi varmis gibi hazirla
+          New-Item -ItemType Directory -Force "$hedef\web", (Split-Path $kayit) | Out-Null
+          Set-Content "$hedef\10 Parmak.cmd" 'eski'; Set-Content "$hedef\web\index.html" 'eski'; Set-Content $kayit 'kayit-deneme'
+          $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk); $s.TargetPath = "$env:WINDIR\notepad.exe"; $s.Save()
+
+          function Ekran($ad) {
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+            $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $r = New-Object Drawing.Bitmap $b.Width, $b.Height
+            [Drawing.Graphics]::FromImage($r).CopyFromScreen(0, 0, 0, 0, $r.Size)
+            New-Item -ItemType Directory -Force ekran | Out-Null; $r.Save("$pwd\ekran\$ad.png")
+          }
+          $exe = "$env:USERPROFILE\Downloads\tarama\${{ steps.uret.outputs.ad }}"
+          Unblock-File $exe  # SmartScreen sorusu otomatik denemede beklemesin
+          $k = Start-Process $exe -PassThru; Start-Sleep 6; Ekran '1-kurulum'
+          Get-Process | Where-Object { $_.Path -like '*10_Parmak_Kurulum*' } | Stop-Process -Force
+          $k = Start-Process $exe '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru -Wait
+          if ($k.ExitCode -ne 0) { throw "Kurulum hatasi $($k.ExitCode)" }
+
           $kaynak = @(Get-ChildItem web -Recurse -File) + @(Get-Item '10 Parmak.cmd', 'ag_yardimcisi.ps1')
           foreach ($f in $kaynak) {
-            $k = Join-Path $hedef $f.FullName.Substring("$pwd".Length + 1)
-            if ((Get-FileHash $f.FullName).Hash -ne (Get-FileHash -LiteralPath $k).Hash) { throw "Farkli dosya: $k" }
+            $y = Join-Path $hedef $f.FullName.Substring("$pwd".Length + 1)
+            if ((Get-FileHash $f.FullName).Hash -ne (Get-FileHash -LiteralPath $y).Hash) { throw "Farkli dosya: $y" }
           }
-          "$($kaynak.Count) dosya kuruldu ve dogrulandi, kisayol tamam"
-          # Ag yardimcisi bu Windows'ta calisiyor mu
-          $y = Start-Process powershell -PassThru -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',"`"$hedef\ag_yardimcisi.ps1`"",'-Port','23456','-Anahtar','deneme12345'
-          $ok = ''
-          for ($i = 0; $i -lt 20 -and -not $ok; $i++) { Start-Sleep 1; try { $ok = (Invoke-WebRequest -UseBasicParsing -Method Post -Body '' 'http://127.0.0.1:23456/selam?k=deneme12345').Content } catch { } }
-          Stop-Process -Id $y.Id -Force -ErrorAction SilentlyContinue
-          if ("$ok" -notmatch 'ok') { throw "Ag yardimcisi yanit vermedi: $ok" }
-          'Ag yardimcisi yanit verdi'
-      - name: Exe'yi calismanin sonucuna ekle
-        if: steps.surum.outputs.yap == 'true'
-        uses: actions/upload-artifact@v4
+          $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+          "Kisayol: $($s.TargetPath) | $($s.IconLocation)"
+          if ($s.TargetPath -ne "$hedef\10 Parmak.cmd") { throw 'Kisayol yanlis' }
+          if ((Get-Content $kayit) -ne 'kayit-deneme') { throw 'Kullanici kaydi degisti' }
+          "$($kaynak.Count) dosya dogru kuruldu, kullanici kaydi yerinde"
+
+          # Masaustu simgesinden ac
+          Start-Process $lnk; Start-Sleep 20; Ekran '2-program'
+          $yar = Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object CommandLine -match 'ag_yardimcisi'
+          $edge = Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object CommandLine -match '--app=.*10Parmak'
+          "Ag yardimcisi: $([bool]$yar), program penceresi: $([bool]$edge)"
+          if (-not $yar -or -not $edge) { throw 'Program acilmadi' }
+          Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          $yar | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+          Start-Sleep 3
+          Get-MpThreatDetection | Where-Object { "$($_.Resources)" -match '10Parmak|Kurulum_${{ steps.uret.outputs.surum }}' } | ForEach-Object { throw "Defender calisirken engelledi: $($_.Resources)" }
+
+          # Kaldirma: program gider, kullanici kaydi kalir
+          $kullanici = Get-Content $kayit -Raw
+          Start-Process "$hedef\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES' -Wait; Start-Sleep 4
+          if ((Test-Path "$hedef\10 Parmak.cmd") -or (Test-Path $lnk)) { throw 'Kaldirma eksik' }
+          if ((Get-Content $kayit -Raw) -ne $kullanici) { throw 'Kaldirma kaydi sildi' }
+          'Kaldirma tamam, kullanici kaydi yerinde'
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: kurulum
-          path: ${{ steps.surum.outputs.ad }}
+          path: |
+            10_Parmak_Kurulum_*.exe
+            ekran
+      - name: Yayinla
+        if: inputs.yayinla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = '${{ steps.uret.outputs.surum }}'; $exe = '${{ steps.uret.outputs.ad }}'
+          Set-Content not.md "Kurulum: $exe dosyasini indirip cift tiklayin. Eski surumun ustune kurulur, kullanici kayitlari korunur.`n`nDosya dijital imzali degildir, Windows bilinmeyen yayinci uyarisi gosterebilir.`n`nSHA-256: $((Get-FileHash $exe).Hash)" -Encoding ascii
+          gh release create "v$v" $exe --target '${{ github.sha }}' --title "10 Parmak $v" --notes-file not.md
+          exit $LASTEXITCODE
