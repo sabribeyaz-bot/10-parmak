@@ -8,7 +8,7 @@
   var W = 944, H = 300, TOP = 40, PY = 216; // yazı şeridi, nota yolu, piyano tuşları
   var FONT = '"Segoe UI", "DejaVu Sans", Verdana, Tahoma, sans-serif', MONO = 'Consolas, "Cascadia Mono", "Courier New", monospace';
   var SRC = {
-    ders: ['Dersimin harfleri', 'Seçtiğiniz derse kadar öğrendiğiniz harflerden kelimeler. Hedef hızda yazdıkça müzik kesilmeden çalar.'],
+    ders: ['Dersin kelimeleri', 'Seçtiğiniz dersin harf ve kelimeleri, karışık sırayla. Hedef hızda yazdıkça müzik kesilmeden çalar.'],
     metin: ['Ders metni', 'Seçtiğiniz dersin kendi satırları. Hedef hızda yazdıkça müzik kesilmeden çalar.'],
     tum: ['Tüm harfler', 'Bütün harflerden sık kullanılan Türkçe kelimeler. Hedef hızda yazdıkça müzik kesilmeden çalar.'],
     nota: ['Nota tuşları', 'Klavye gerçek piyano olur: her notanın hep aynı tuşu vardır. Alt sıra kalın, üst sıra ince seslerdir.']
@@ -111,8 +111,7 @@
       var lines = APP.lesson(f, lesson).l.map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
       return function () { return lines[i++ % lines.length]; };
     }
-    var known = src === 'tum' ? K.allLetters() : K.levelLetters(lesson), max = src === 'tum' ? 8 : Math.round(4 + Math.min(1, lesson / 58) * 4);
-    var words = K.wordsFor(known, 2, max); return shuffleBag(words.length ? words : known);
+    return shuffleBag(src === 'tum' ? K.wordsFor(K.allLetters(), 2, 8) : K.lessonWords(lesson));
   }
   function fillText() { while (P.next && P.text.length - P.p < 90) P.text += (P.text ? ' ' : '') + P.next(); }
 
@@ -353,7 +352,7 @@
     $('#piano-user').textContent = '★ ' + total + ' / ' + window.SARKILAR.length * 3;
     $$('input[name=psrc]').forEach(function (r) { r.checked = r.value === p.src; });
     $('#piano-hint').checked = p.hint !== false; var o = '', cur = lessonNo();
-    for (var n = 1; n <= 99; n++) if (APP.lesson(f, n) && (n === cur || APP.isUnlocked(u, f, n))) o += '<option value="' + n + '"' + (n === cur ? ' selected' : '') + '>Ders ' + n + '</option>';
+    for (var n = 1; n <= 99; n++) if (APP.lesson(f, n)) o += '<option value="' + n + '"' + (n === cur ? ' selected' : '') + '>Ders ' + n + '</option>';
     $('#piano-lesson').innerHTML = o;
     $('#piano-pace').innerHTML = HIZ.map(function (h) { return '<option' + (h === pace() ? ' selected' : '') + '>' + h + '</option>'; }).join(''); desc();
   }

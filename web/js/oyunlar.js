@@ -9,7 +9,7 @@
   // ------------------------------------------------------------------ tanımlar
   var LAST = 99; // her derse karşılık bir oyun seviyesi: acemi 1-58, orta 59-80, ileri 81-99 (APP.LEVELS)
   var ESKI = { kolay: 'Kolay', orta: 'Orta', zor: 'Hızlı' }; // 1.3 sürümünde kaydedilmiş skorların seviye adları
-  var SETS = { ogrendigim: 'Seviyenin harfleri', tum: 'Tüm harfler' };
+  var SETS = { ogrendigim: 'Dersin kelimeleri', tum: 'Tüm harfler' };
   var GAMES = {
     dusen: { name: 'Düşen kelimeler', icon: 'i-g-fall', unit: 'puan', desc: 'Kelimeleri yere değmeden yazın. 5 kelime kaçarsa oyun biter.', how: 'Kelimenin ilk harfine basınca o kelimeye kilitlenirsiniz. Bırakmak için Backspace.' },
     yaris: { name: 'Araba yarışı', icon: 'i-g-race', unit: 'm', desc: 'Doğru harf arabayı hızlandırır, yanlış harf yavaşlatır. 1 dakika.', how: 'Üstteki metni yazın. Kelimeler arasında boşluk tuşuna basın.' },
@@ -66,11 +66,6 @@
     var f = APP.fam(u.layout), n = Math.max(1, u.last[f] || 1);
     for (var i = 1; i <= LAST; i++) if (u.progress[f + i] && u.progress[f + i].passed) n = Math.max(n, i);
     return n;
-  }
-  // Açık seviyeler: her düzeyin ilki, derslerde gelinen yere kadar olanlar ve geçilen seviyenin bir sonrası
-  function levelOpen(id, n) {
-    var K = APP.LEVELS[APP.levelOf(n)], d = myLv(id).done;
-    return n === K.from || n <= reachedLesson(APP.user()) || !!d[n] || !!d[n - 1];
   }
   function curLevel(id) { var c = myLv(id).cur; return c >= 1 && c <= LAST ? c : reachedLesson(APP.user()); }
   function starsOf(id) { var d = myLv(id).done; return Object.keys(d).reduce(function (a, k) { return a + d[k]; }, 0); }
@@ -132,7 +127,39 @@
     }
     return Object.keys(seen);
   }
-  function letters() { return gdata().prefs.set === 'tum' ? allLetters() : levelLetters(LV); }
+  function wholeSet() { return gdata().prefs.set === 'tum'; }
+  function letters() { return wholeSet() ? allLetters() : lessonChars(LV); }
+  // n. seviye n. derstir: oyunlardaki harfler, işaretler ve kelimeler o dersin satırlarından gelir
+  function lessonOf(n) { return APP.lesson(APP.fam(APP.user().layout), n); }
+  function uniq(a) { var seen = {}; return a.filter(function (x) { if (!x || seen['_' + x]) return false; seen['_' + x] = 1; return true; }); }
+  // Dersin kelimeleri sırasıyla; '7a7a7a…' gibi uzun diziler kısaltılır, 'jjj jjj jjj…' en çok iki kez yinelenir
+  function lessonTokens(n) {
+    var out = [];
+    lessonOf(n).l.join(' ').split(/\s+/).forEach(function (w) {
+      var m = /^(.{1,8}?)\1{2,}/.exec(w); if (m && w.length > 6) w = m[1].length < 3 ? m[1] + m[1] : m[1];
+      var k = out.length; if (w && !(k > 1 && out[k - 1] === w && out[k - 2] === w)) out.push(w);
+    });
+    return out;
+  }
+  // Dersin harf ve işaretleri (küçük harf), derste ilk kez gelenler sonda
+  function lessonChars(n) {
+    var had = {}, all = uniq(low(lessonOf(n).l.join('')).replace(/\s/g, '').split(''));
+    for (var i = 1; i < n; i++) { var l = lessonOf(i); if (l) low(l.l.join('')).split('').forEach(function (c) { had[c] = 1; }); }
+    return all.filter(function (c) { return had[c]; }).concat(all.filter(function (c) { return !had[c]; }));
+  }
+  function freshChars(n) { var had = {}; for (var i = 1; i < n; i++) { var l = lessonOf(i); if (l) low(l.l.join('')).split('').forEach(function (c) { had[c] = 1; }); } return lessonChars(n).filter(function (c) { return !had[c]; }); }
+  // Dersin birbirinden farklı kelimeleri; kelimenin başındaki ve sonundaki noktalama atılır
+  function lessonWords(n, max) {
+    var a = uniq(lessonTokens(n).map(function (w) { return /[a-zçğıöşü]/i.test(w) ? w.replace(/^["'(]+|[,.;:!?"')]+$/g, '') || w : w; }));
+    var fit = a.filter(function (w) { return w.length <= (max || 14); }); if (fit.length > 2) a = fit;
+    // Tek işaret ya da rakam öğreten derslerde kelime azdır: aynı karakterlerden kısa diziler eklenir
+    if (a.length < 12) {
+      var odd = lessonChars(n).filter(function (c) { return !/[a-zçğıöşü]/.test(c); }), abc = lessonChars(n).filter(function (c) { return /[a-zçğıöşü]/.test(c); });
+      if (!odd.length) odd = freshChars(n); if (!odd.length) odd = abc; if (!abc.length) abc = odd;
+      for (var i = 0; i < 60 && a.length < 16; i++) { var c = pick(odd), l = pick(abc); a = uniq(a.concat(pick([c + l, l + c, c + l + c, l + c + l, c + c + l]))); }
+    }
+    return a;
+  }
   function allLetters() { return 'abcçdefgğhıijklmnoöprsştuüvyz'.split(''); }
   var KABA = /sik|göt|am[ıick]|piç|yar[ar]k|bok|döl|kak|çiş|mem|oç|mal|sıç|taş[aş]k|it$|öl/;
   // Henüz az harf öğrenilmişse, bilinen harflerden okunabilir heceler üretilir.
@@ -163,7 +190,7 @@
     });
     return POOL;
   }
-  function buildWords(min, max) { return wordsFor(letters(), min, max); }
+  function buildWords(min, max) { return wholeSet() ? wordsFor(letters(), min, max) : lessonWords(LV); }
   function wordsFor(known, min, max) {
     var allowed = {}; known.forEach(function (c) { allowed[c] = 1; });
     var seen = {}, list = [];
@@ -181,9 +208,9 @@
   function weakLetters() {
     var u = APP.user(), known = letters(), keys = APP.weakKeys(u, 6), measured = true;
     keys = keys.filter(function (k) { return known.indexOf(k) >= 0 && window.KLAVYE.keysFor(u.layout, k); }).slice(0, 6);
-    if (!keys.length) { // hiç veri yoksa: en son öğrenilen harfler
+    if (!keys.length) { // hiç veri yoksa: dersin yeni harfleri
       measured = false;
-      keys = (gdata().prefs.set === 'tum' ? shuffle(known) : known).slice(-4);
+      keys = (wholeSet() ? shuffle(known) : known).slice(-4);
     }
     return { keys: keys, measured: measured };
   }
@@ -343,7 +370,7 @@
   // ---------------------------------------------- 4) Balon patlat
   MAKE.balon = function () {
     var T = new Targets(), wait = 0, popped = 0, t = 0, goal = GOAL.balon(LV);
-    var list = LV <= 20 ? letters() : buildWords(byInt(1, 2, 3, 3), byInt(2, 4, 6, 8)), next = bag(list);
+    var list = wholeSet() ? (LV <= 20 ? letters() : buildWords(byInt(1, 2, 3, 3), byInt(2, 4, 6, 8))) : (LV <= 20 ? letters() : []).concat(lessonWords(LV, LV <= 20 ? 5 : 9)), next = bag(list);
     var gap = Math.max(LV <= 20 ? at(LV, 1.9, 0.3, 0.3, 0.3) : 0, avgLen(list) * 60 / (rateOf(LV) * 0.85));
     var COLORS = [['#ff9d92', '#cc140b'], ['#9cccff', '#0b4fc4'], ['#a6f09e', '#129b1b'], ['#ffe58a', '#e79a12'], ['#dcb6ff', '#7a3bb8']];
     return {
@@ -398,7 +425,7 @@
   MAKE.av = function () {
     var weak = weakLetters(), items = [], wait = 0, stat = {}, golds = 0, caught = 0, lastCh = '', goal = GOAL.av(LV);
     // İleri düzeyde rakamlar da düşer
-    var plain = letters().concat(LV > 80 ? '0123456789'.split('') : []).filter(function (c) { return weak.keys.indexOf(c) < 0; });
+    var plain = letters().concat(LV > 80 && wholeSet() ? '0123456789'.split('') : []).filter(function (c) { return weak.keys.indexOf(c) < 0; });
     weak.keys.forEach(function (k) { stat[k] = { hit: 0, miss: 0 }; });
     function urgent() { return items.slice().sort(function (a, b) { return b.y - a.y; })[0]; }
     return {
@@ -428,7 +455,7 @@
       info: function () { return caught + (G.mixed ? '' : ' / ' + goal) + ' harf, ' + golds + ' altın'; },
       draw: function () {
         sky();
-        text((weak.measured ? 'Zorlandığınız harfler: ' : 'Henüz hata verisi az, son öğrendiğiniz harfler: ') + weak.keys.join('  '), 10, 14, 11, inkOnSky(), 'left');
+        text((weak.measured ? 'Zorlandığınız harfler: ' : 'Bu dersin harfleri: ') + weak.keys.join('  '), 10, 14, 11, inkOnSky(), 'left');
         items.forEach(function (it) { keycap(it.ch, it.x, it.y, it.s, it.gold ? 'gold' : 'normal'); });
       }
     };
@@ -437,11 +464,13 @@
   // Akan metin: yarış ve sprint için ortak
   // fixed: herkesin aynı metni yazdığı ağ yarışında hazır metin
   function Stream(min, max, fixed) {
-    var next = fixed ? null : bag(buildWords(min, max)); this.s = fixed || ''; this.i = 0; this.ok = 0; this.lastT = 0; this.wrong = false;
-    this.fill = function () { while (next && this.s.length - this.i < 90) this.s += (this.s ? ' ' : '') + dress(next()); };
+    var next = fixed ? null : wholeSet() ? bag(buildWords(min, max)) : inOrder(lessonTokens(LV)); this.s = fixed || ''; this.i = 0; this.ok = 0; this.lastT = 0; this.wrong = false;
+    this.fill = function () { while (next && this.s.length - this.i < 90) this.s += (this.s ? ' ' : '') + (wholeSet() ? dress(next()) : next()); };
     this.fill();
   }
-  // Orta düzeyden itibaren büyük harf, ileri düzeyde ayrıca noktalama ve sayılar
+  // Dersin metni, rastgele bir kelimesinden başlayarak sırayla
+  function inOrder(list) { var i = Math.floor(Math.random() * list.length); return function () { return list[i++ % list.length]; }; }
+  // Tüm harfler seçiliyken: orta düzeyden itibaren büyük harf, ileri düzeyde ayrıca noktalama ve sayılar
   function dress(w) {
     if (LV > 80 && Math.random() < by(0, 0, 0.06, 0.14)) return String(Math.floor(rnd(10, 2000)));
     if (LV > 58 && Math.random() < by(0, 0.1, 0.25, 0.35)) w = w[0].toLocaleUpperCase('tr') + w.slice(1);
@@ -566,27 +595,42 @@
   // Her tuğlasında bir harf olan duvar: cümleler yan yana örülür, doğru yazılan her harfte o harfin tuğlası düşer.
   // Bilgisayara karşı oyun ve ağ yarışı (agyaris.js) aynı duvarı kullanır.
   var lately = []; // son duvarlardaki cümleler hemen yinelenmesin
-  // n. seviyenin harfleriyle, zayıf tuşların en yoğun olduğu cümleler; toplam yaklaşık bricks harf
+  // Dersin satırlarından duvara sığan cümleler: uzun cümleler, sonda tek kelime kalmasın diye yakın boylarda parçalara bölünür
+  function phrases(n, most) {
+    var out = [], sent = [], size = function (a) { return a.join(' ').length; };
+    var flush = function () {
+      var goal = size(sent) / Math.ceil(size(sent) / most), cur = [];
+      sent.forEach(function (w) {
+        if (cur.length && (size(cur) + 1 + w.length > most || size(cur) + w.length / 2 > goal)) { out.push(cur.join(' ')); cur = []; }
+        cur.push(w);
+      });
+      if (cur.length) out.push(cur.join(' ')); sent = [];
+    };
+    lessonTokens(n).forEach(function (w) { sent.push(w); if (/[a-zçğıöşü0-9][.!?;:]$/i.test(w)) flush(); });
+    flush(); return uniq(out);
+  }
+  // n. dersin kelimeleriyle, zayıf tuşların en yoğun olduğu cümleler; toplam yaklaşık bricks harf
   function wallTexts(n, bricks) {
     LV = n;
-    var known = {}, weak = {}, out = [], total = 0, most = n > 58 ? 40 : byInt(16, 30, 30, 30);
-    letters().forEach(function (c) { known[c] = 1; }); weakLetters().keys.forEach(function (c) { weak[c] = 1; });
-    var share = function (s) { var a = s.replace(/ /g, '').split(''); return a.filter(function (c) { return weak[c]; }).length / a.length; };
-    var fits = window.CUMLELER.filter(function (s) { return s.length <= most && s.split('').every(function (c) { return c === ' ' || known[c]; }); });
-    // İlk derslerde bilinen harflerle yazılabilen cümle azdır: aynı harflerden kısa kelime dizileri eklenir
-    if (fits.length < 25) {
-      var words = shuffle(buildWords(2, 6)).sort(function (a, b) { return share(b) - share(a) + rnd(-0.3, 0.3); }).slice(0, 24), next = bag(words);
-      for (var i = 0; i < 30; i++) fits.push([next(), next(), next()].join(' '));
-    }
-    var list = fits.map(function (s) { return { s: s, p: share(s) + rnd(0, 0.1) + (window.CUMLELER.indexOf(s) >= 0 ? 0.2 : 0) - (lately.indexOf(s) >= 0 ? 0.5 : 0) }; }).sort(function (a, b) { return b.p - a.p; });
-    var add = function (strict) {
-      list.forEach(function (o) {
-        if (total > bricks - 6 || out.length > 15 || out.indexOf(o.s) >= 0 || total + o.s.length > bricks + 12) return;
-        if (strict && out.some(function (x) { return x[0] === o.s[0]; })) return; // ilk harfler farklı olsun ki hangi cümlenin seçildiği belli olsun
-        out.push(o.s); total += o.s.length;
+    var known = {}, weak = {}, out = [], total = 0, most = n > 58 ? 40 : byInt(16, 26, 26, 26), all = wholeSet(), fresh = all ? [] : freshChars(n);
+    (all ? allLetters() : levelLetters(n)).forEach(function (c) { known[c] = 1; }); weakLetters().keys.forEach(function (c) { weak[c] = 1; });
+    var share = function (s) { var a = low(s).replace(/ /g, '').split(''); return a.filter(function (c) { return weak[c]; }).length / a.length; };
+    var ranked = function (list) { return list.map(function (s) { return { s: s, p: share(s) + rnd(0, 0.1) - (lately.indexOf(s) >= 0 ? 0.5 : 0) }; }).sort(function (a, b) { return b.p - a.p; }).map(function (o) { return o.s; }); };
+    var add = function (list, upto, strict) {
+      list.forEach(function (s) {
+        if (total > upto - 6 || out.length > 15 || out.indexOf(s) >= 0 || total + s.length > upto + 12) return;
+        if (strict && out.some(function (x) { return x[0] === s[0]; })) return; // ilk harfler farklı olsun ki hangi cümlenin seçildiği belli olsun
+        out.push(s); total += s.length;
       });
     };
-    add(true); add(false);
+    // Hazır cümleler: tüm harfler seçiliyse hepsi, değilse yalnızca dersin yeni harfini içeren ve bilinen harflerle yazılanlar
+    var bank = ranked(window.CUMLELER.filter(function (s) {
+      return s.length <= Math.max(most, 30) && s.split('').every(function (c) { return c === ' ' || known[c]; }) && (all || fresh.some(function (c) { return s.indexOf(c) >= 0; }));
+    }));
+    if (!all) { var own = ranked(phrases(n, most)), part = bank.length ? bricks * 0.6 : bricks; add(own, part, true); add(own, part); }
+    add(bank, bricks, true); add(bank, bricks); if (own) add(own, bricks);
+    var next = bag(buildWords(2, 6)); // yetmezse dersin kelimelerinden kısa diziler
+    for (var i = 0; i < 80 && total < bricks - 6 && out.length < 16; i++) { var s = next(); while (s.length < Math.min(most, bricks / 9)) s += ' ' + next(); add([s], bricks); }
     lately = lately.concat(out).slice(-60);
     return shuffle(out);
   }
@@ -835,7 +879,7 @@
   // Ağ yarışı (agyaris.js) oyun ekranını, klavyeyi ve çizimleri buradan kullanır
   APP.KIT = {
     W: W, H: H, Wall: Wall, wallTexts: wallTexts, ink: inkOnSky, MY: MY, HIS: HIS, Stream: Stream, streamText: streamText, car: car, road: road, sky: sky, text: text, gdata: gdata, reached: function () { return reachedLesson(APP.user()); }, levelName: levelName, acc: acc,
-    levelLetters: levelLetters, allLetters: allLetters, wordsFor: wordsFor, // piyano.js
+    lessonWords: lessonWords, allLetters: allLetters, wordsFor: wordsFor, // piyano.js
     view: view1, close: function () { G = null; },
     ctx: function () { return ctx; },
     start: function (game, title) { // game: { stream, tick, key, draw, ... }
@@ -878,22 +922,21 @@
     $('#levels').innerHTML = Object.keys(APP.LEVELS).map(function (k) {
       var K = APP.LEVELS[k], h = '', done = 0;
       for (var n = K.from; n <= K.to; n++) {
-        var st = L.done[n] || 0, open = levelOpen(id, n); if (st) done++;
-        h += '<button class="lvl' + (st ? ' done' : '') + (n === cur ? ' cur' : '') + (open ? '' : ' locked') + '" data-n="' + n + '"' + (open ? '' : ' aria-disabled="true"') + ' aria-label="Seviye ' + n + (open ? '' : ', kilitli') + '"><b>' + n + '</b><i>' + (st ? starText(st) : open ? '' : '🔒') + '</i></button>';
+        var st = L.done[n] || 0; if (st) done++;
+        h += '<button class="lvl' + (st ? ' done' : '') + (n === cur ? ' cur' : '') + '" data-n="' + n + '" aria-label="Seviye ' + n + '"><b>' + n + '</b><i>' + (st ? starText(st) : '') + '</i></button>';
       }
       return '<h4>' + K.name + ' <small>seviye ' + K.from + '–' + K.to + ' • ' + done + ' geçildi</small></h4><div class="lvls">' + h + '</div>';
     }).join('');
     $$('#levels .lvl').forEach(function (b) {
       var n = +b.getAttribute('data-n');
-      b.addEventListener('click', function () { if (levelOpen(id, n)) { APP.audio(); play(id, n); } else showLevel(n); });
+      b.addEventListener('click', function () { APP.audio(); play(id, n); });
       b.addEventListener('mouseenter', function () { showLevel(n); }); b.addEventListener('focus', function () { showLevel(n); });
     });
     showLevel(cur); var c = $('#levels .cur'); if (c) c.focus({ preventScroll: true });
   }
   function showLevel(n) {
-    var open = levelOpen(picked, n), had = levelLetters(n - 1), fresh = levelLetters(n).filter(function (c) { return had.indexOf(c) < 0; });
-    var note = fresh.length && gdata().prefs.set !== 'tum' ? 'Yeni harfler: ' + fresh.join(' ') : n > 80 ? 'Uzun kelimeler; yazı oyunlarında büyük harf, noktalama ve sayılar' : n > 58 ? 'Daha uzun kelimeler; yazı oyunlarında büyük harfler' : '';
-    $('#level-info').innerHTML = '<b>' + levelName(n) + '</b>' + (note ? ' &nbsp; <small>' + esc(note) + '</small>' : '') + '<br>' + (open ? 'Hedef: ' + esc(goalText(picked, n)) : 'Kilitli. Açmak için seviye ' + (n - 1) + '’i geçin ya da derslerde ' + n + '. derse gelin.');
+    var fresh = freshChars(n), words = lessonWords(n), note = wholeSet() ? 'Tüm harflerden karışık kelimeler' : (fresh.length ? 'Yeni: ' + fresh.join(' ') + ' • ' : '') + 'Ders ' + n + ': ' + words.slice(-9).join(', ');
+    $('#level-info').innerHTML = '<b>' + levelName(n) + '</b> &nbsp; <small>' + esc(note.length > 95 ? note.slice(0, 94) + '…' : note) + '</small><br>Hedef: ' + esc(goalText(picked, n));
   }
   function scoresDialog() {
     var who = 'ben', id = (mix ? 'karisik' : G && G.id) || 'dusen', body = document.createElement('div');

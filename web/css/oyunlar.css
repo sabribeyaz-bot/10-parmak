@@ -54,9 +54,7 @@
 .lvl i { height: 12px; font: normal 10px/12px "Segoe UI", sans-serif; color: #b86e00; }
 .lvl.done { border-color: #2d8a27; background: linear-gradient(#e9fbe6, #b4e6ac); }
 .lvl.cur { border-color: #0b3fa8; box-shadow: 0 0 0 2px #1d4fb8; }
-.lvl.locked { color: #64748b; background: #d3dae4; box-shadow: none; cursor: default; }
-.lvl.locked i { font-size: 9px; filter: grayscale(1); opacity: .7; }
-.lvl:not(.locked):hover, .lvl:focus-visible { outline: 2px solid #1d4fb8; outline-offset: 1px; }
+.lvl:hover, .lvl:focus-visible { outline: 2px solid #1d4fb8; outline-offset: 1px; }
 #level-info { position: absolute; left: 8px; top: 480px; width: 944px; height: 50px; padding: 6px 14px; border-radius: 12px; font-size: 13px; line-height: 19px; color: #f4f6fa; background: linear-gradient(#334155, #1e293b); box-shadow: 0 3px 8px rgba(15,23,42,.25); }
 
 /* ---------- ağda yarış ---------- */
