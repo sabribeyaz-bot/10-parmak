@@ -1,4 +1,4 @@
-param([string]$os)
+﻿param([string]$os)
 $ErrorActionPreference = 'Continue'
 $cik = "$env:TEMP\simge"; New-Item -ItemType Directory -Force $cik | Out-Null
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -28,7 +28,16 @@ function Pencereler($ad) {
 }
 "oturum: $([Diagnostics.Process]::GetCurrentProcess().SessionId) explorer: $(@(Get-Process explorer -ErrorAction SilentlyContinue).Count) $((Get-CimInstance Win32_OperatingSystem).Caption)"
 if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 5 }
-Cek '0-once'
-Start-Process -FilePath (Resolve-Path '10 Parmak.cmd') -WindowStyle Minimized
-foreach ($n in 1..2) { Start-Sleep 14; Cek "$n"; Pencereler "t$n" }
-Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'msedge|powershell' -and $_.CommandLine -match 'app=|ag_yard' } | ForEach-Object { $_.CommandLine }
+
+function Kapat { Get-Process msedge, chrome -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2 }
+# A: eski kisayol (2.3) varmis gibi
+git worktree add -f "$env:TEMP\eski Sürüm" 26384e3 2>&1 | Out-Null
+$ws = New-Object -ComObject WScript.Shell; $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) '10 Parmak.lnk'
+$sc = $ws.CreateShortcut($lnk); $sc.TargetPath = "$env:TEMP\eski Sürüm\10 Parmak.cmd"; $sc.Save()
+Invoke-Item $lnk; Start-Sleep 12; Cek 'A-eski'; Pencereler 'A-eski'; Kapat
+# B: tek dosya, sekmede
+Start-Process 'msedge' (([Uri](Resolve-Path '10_Parmak_2.4_tek_dosya.html').Path).AbsoluteUri); Start-Sleep 12; Cek 'B-sekme'; Pencereler 'B-sekme'; Kapat
+# C: yeni kisayol
+$env:Path += ''; cmd /c '"Masaustu kisayolu.cmd" < nul'; $sc = $ws.CreateShortcut($lnk); "kisayol: $($sc.TargetPath) | $($sc.IconLocation)"
+(New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 1; Cek 'C-masaustu'
+Invoke-Item $lnk; Start-Sleep 12; Cek 'C-yeni'; Pencereler 'C-yeni'

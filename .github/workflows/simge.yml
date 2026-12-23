@@ -12,6 +12,7 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
       - shell: powershell
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File deneme\bak.ps1 "${{ matrix.os }}" *>&1 | Tee-Object "$env:TEMP\kayit.txt"
