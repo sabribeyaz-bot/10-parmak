@@ -136,29 +136,28 @@
   // ------------------------------------------------------------------ yarış ekranı
   // Yarış ekranında oyuncuların duvarları: solda büyük olarak kendi duvarı, sağda diğerleri
   function wallGame(m, race, H) { // H: startRace yardımcıları
-    var words = m.text.split(' '), me = new K.Wall(words), others = m.ids.filter(function (id) { return id !== R.id; }), seen = {};
-    var A = K.wallBoxes(words, K.MY[0], K.MY[1], K.MY[2], K.MY[3]), step = K.HIS[3] / others.length, B = {};
-    others.forEach(function (id, i) { B[id] = K.wallBoxes(words, K.HIS[0], K.HIS[1] + i * step, K.HIS[2], step - (i < others.length - 1 ? 20 : 0)); seen[id] = 0; });
+    var DV = APP.DUVAR, words = m.text.split(' '), me = new K.Wall(words), others = m.ids.filter(function (id) { return id !== R.id; });
+    var A = DV.build(words, K.MY[0], K.MY[1], K.MY[2], K.MY[3]), step = K.HIS[3] / others.length, B = {};
+    others.forEach(function (id, i) { B[id] = DV.build(words, K.HIS[0], K.HIS[1] + i * step, K.HIS[2], step - (i < others.length - 1 ? 20 : 0)); });
     race.len = me.len;
     return {
-      title: 'Duvar yık', unit: 'harf', how: 'Duvardan istediğiniz kelimeyi yazın, her harfte bloğu kırılır. Bırakmak için Backspace. Duvarını ilk yıkan kazanır.',
+      title: 'Duvar yık', unit: 'harf', after: true, how: 'Duvardan istediğiniz kelimeyi yazın, her harfte tuğlaları kopar. Bırakmak için Backspace. Duvarını ilk yıkan kazanır.',
       score: function () { return me.chars(); },
       key: function (ch) {
-        me.key(ch, function (i) { K.wallDust(A[i], i, true); R.my.m |= 1 << i; });
+        me.key(ch, function (i) { R.my.m |= 1 << i; });
         share(); if (!me.left) H.finish();
       },
       back: function () { if (R && !R.my.f) { me.release(); share(); } },
       hint: function () { return me.hint(); }, typed: function () { return me.typed(); },
       draw: function () {
-        K.wallGround();
+        DV.scene();
         K.text('Sizin duvarınız: ' + me.left + ' blok', K.MY[0], 14, 13, K.ink(), 'left', true);
-        K.drawWall(words, A, me.up, me.cur, me.buf.length, true);
+        DV.draw(A, me.up, me.cur, me.buf.length, true);
         others.forEach(function (id, i) {
           var p = H.info(id), mask = p ? p.m : 0, up = words.map(function (w, k) { return !(mask >> k & 1); });
-          up.forEach(function (u, k) { if (!u && !(seen[id] >> k & 1)) K.wallDust(B[id][k], k); }); seen[id] = mask;
           var state = p && p.f ? '🏁 ' + sec(p.f) : R && !R.players[id] ? 'ayrıldı' : up.filter(Boolean).length + ' blok';
           K.text(H.names[id].slice(0, 16) + ': ' + state, K.HIS[0], K.HIS[1] + i * step - (i ? 10 : 14), 12, K.ink(), 'left', true);
-          K.drawWall(words, B[id], up, p && p.c ? (p.c >> 5) - 1 : -1, p ? p.c & 31 : 0);
+          DV.draw(B[id], up, p && p.c ? (p.c >> 5) - 1 : -1, p ? p.c & 31 : 0);
         });
         if (R && R.my.f) K.text('Duvarınızı yıktınız! ' + H.place() + '. sıradasınız.', K.MY[0] + K.MY[2] / 2, 130, 18, K.ink(), 'center', true);
       }
@@ -174,6 +173,7 @@
     function place() { var a = m.ids.map(function (id) { var p = info(id) || { i: 0, f: 0 }; return { id: id, i: p.i, f: p.f }; }).sort(rank); return a.map(function (x) { return x.id; }).indexOf(R.id) + 1; }
     var last = performance.now(), lastCount = 9;
     function finish() { R.my.f = Math.max(1, Math.round(hostNow() - m.at)); APP.SND.done(true); schedule(0); }
+    APP.DUVAR.reset(); APP.DUVAR.use(K.ctx(), 1, false);
     var wall = m.g === 'duvar' && wallGame(m, race, { info: info, place: place, names: names, finish: finish });
     $('#net-over').classList.add('hidden');
     var game = {

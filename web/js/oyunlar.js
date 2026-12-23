@@ -16,7 +16,7 @@
     av: { name: 'Harf avı', icon: 'i-g-hunt', unit: 'puan', desc: 'En çok zorlandığınız harfler altın renkli düşer ve çok puan getirir.', how: 'Düşen harflere basın. Altın harf 50, diğerleri 10 puan. Yanlış tuş 5 puan götürür.' },
     balon: { name: 'Balon patlat', icon: 'i-g-balloon', unit: 'puan', desc: 'Balonlar uçup gitmeden üzerlerindeki harfleri yazıp patlatın.', how: 'Kalpli balonu patlatırsanız bir can kazanırsınız.' },
     sprint: { name: '1 dakika sprint', icon: 'i-speed', unit: 'kar/dk', desc: 'Bir dakikada kaç doğru karakter yazabilirsiniz? Kendi rekorunuzu kırın.', how: 'Süre ilk tuşla başlar. Kelimeler arasında boşluk tuşuna basın.' },
-    duvar: { name: 'Duvar yık', icon: 'i-g-wall', unit: 'puan', desc: 'Kelimeleri yazıp blokları parçalayın. Duvarı önce yıkan kazanır.', how: 'Duvardan istediğiniz kelimeyi yazın, her harfte bloğu kırılır. Başka kelimeye geçmek için Backspace.' },
+    duvar: { name: 'Duvar yık', icon: 'i-g-wall', unit: 'puan', desc: 'Kelimeleri yazıp tuğla duvarı yıkın. Duvarı önce yıkan kazanır.', how: 'Duvardan istediğiniz kelimeyi yazın, her harfte tuğlaları kopar. Başka kelimeye geçmek için Backspace.' },
     karisik: { name: 'Karışık oyun', icon: 'i-g-mix', unit: 'puan', desc: 'Beş oyun arka arkaya, 30’ar saniye. Puanlar toplanır.', how: 'Beş oyun karışık sırayla gelir. Bu oyunda can bitmez, kaçırılan her hedef 20 puan götürür.' },
     ag: { name: 'Ağda yarış', icon: 'i-g-race', unit: 'm', how: 'Herkes aynı metni yazar, metni ilk bitiren kazanır. Yanlış harfte araba durur, doğrusunu yazınca devam eder.' } // menüde ayrı düğmesi var (agyaris.js)
   };
@@ -157,7 +157,7 @@
     for (var i = 59; i <= 80; i++) { var l = window.DERSLER['q' + i]; if (l) lines = lines.concat(l.l); }
     POOL = [];
     lines.join(' ').split(/\s+/).forEach(function (w) {
-      w = low(w.replace(/^[^A-Za-zÇĞİÖŞÜçğıöşü]+|[^A-Za-zÇĞİÖŞÜçğıöşü]+$/g, ''));
+      w = low(w.replace(/^[^A-Za-zÇĞİÖŞÜçğıöşü]+|[^A-Za-zÇĞİÖŞÜçğıöşü]+$/g, '').replace(/^Int/, 'int')); // Internet: 'ınternet' olmasın
       if (w.length < 2 || seen[w] || !/^[abcçdefgğhıijklmnoöprsştuüvyz]+$/.test(w) || !/[aeıioöuü]/.test(w)) return;
       seen[w] = 1; POOL.push(w);
     });
@@ -229,8 +229,9 @@
     for (var i = 0; i < 14; i++) { var a = Math.random() * 6.28, v = rnd(30, 130); fx.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, life: 0.6, max: 0.6, color: color, r: rnd(1.5, 3.5) }); }
   }
   function floatText(s, x, y, color) { fx.push({ x: Math.max(30, Math.min(W - 30, x)), y: Math.max(16, y), vx: 0, vy: calm ? 0 : -34, life: 0.9, max: 0.9, color: color, s: s }); }
-  function stepFx(dt) { fx = fx.filter(function (p) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; if (!p.s) p.vy += 220 * dt; return p.life > 0; }); }
+  function stepFx(dt) { fx = fx.filter(function (p) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; if (!p.s) p.vy += 220 * dt; return p.life > 0; }); APP.DUVAR.step(dt); }
   function drawFx() {
+    APP.DUVAR.drawFx();
     fx.forEach(function (p) {
       ctx.globalAlpha = Math.max(0, p.life / p.max);
       if (p.s) text(p.s, p.x, p.y, 15, p.color, 'center', true);
@@ -564,7 +565,6 @@
   // ---------------------------------------------- 6) Duvar yık
   // Üzerinde kelimeler yazan duvar: yazılan her harfte o kelimenin bloğu biraz daha kırılır, kelime bitince blok yıkılır.
   // Bilgisayara karşı oyun ve ağ yarışı (agyaris.js) aynı duvarı kullanır.
-  var INK = [['#b3140b', '#ffdcd8', '#c98079'], ['#0b4fc4', '#d8e8ff', '#7b9bcb'], ['#0b6e14', '#d9f5d6', '#7fb27a'], ['#7a2bb8', '#efdfff', '#a88ac4'], ['#8f4a00', '#ffeac4', '#c9a468'], ['#00646e', '#d2f3f5', '#74adb3'], ['#b0125a', '#ffdcec', '#c98aa6']]; // yazı, blok, kenar
   // n. seviyeden birbirinin başlangıcı olmayan count kelime ('ev' ile 'evet' aynı duvarda karışırdı)
   function wallWords(n, count) {
     LV = n;
@@ -584,7 +584,7 @@
     if (!c.length) { bad(); return false; }
     var full = c.filter(function (i) { return self.words[i] === b; }), i = full.length ? full[0] : fits(this.cur) ? this.cur : c[0];
     this.cur = i; this.buf = b; G.hits++; APP.SND.key();
-    if (full.length) { this.hit(i); this.release(); good(); G.words++; APP.SND.pop(); broke(i); }
+    if (full.length) { this.hit(i); this.release(); good(); G.words++; broke(i); }
     return true;
   };
   Wall.prototype.hit = function (i) { this.up[i] = false; this.left--; this.done += this.words[i].length; };
@@ -592,72 +592,38 @@
   Wall.prototype.typed = function () { return [this.buf, this.cur < 0 ? '' : this.words[this.cur].slice(this.buf.length)]; };
   Wall.prototype.hint = function () { var i = this.cur < 0 ? this.up.indexOf(true) : this.cur; return i < 0 ? null : this.words[i][this.buf.length]; };
   Wall.prototype.chars = function () { return this.done + this.buf.length; };
-  // Blokların yerleri: satırlar kelime boylarına göre dolar ve duvar genişliğine yayılır
-  function wallBoxes(words, x, y, w, h) {
-    var rows = Math.max(3, Math.min(6, Math.round(words.length / 4.5))), size = function (s) { return s.length + 2; };
-    var total = words.reduce(function (a, s) { return a + size(s); }, 0), R = [], run = 0, rh = h / rows, fs = rh * 0.5, out = [];
-    words.forEach(function (s, i) { var r = Math.min(rows - 1, Math.floor((run + size(s) / 2) / total * rows)); (R[r] = R[r] || []).push(i); run += size(s); });
-    R.forEach(function (row, r) {
-      var sum = row.reduce(function (a, i) { return a + size(words[i]); }, 0), bx = x;
-      row.forEach(function (i) { var bw = w * size(words[i]) / sum; out[i] = { x: bx + 1, y: y + r * rh + 1, w: bw - 2, h: rh - 2 }; bx += bw; });
-    });
-    ctx.font = 'bold 100px ' + FONT;
-    words.forEach(function (s, i) { fs = Math.min(fs, (out[i].w - 8) / ctx.measureText(s).width * 100); });
-    out.fs = fs; return out;
-  }
-  // up: ayakta kalan bloklar, cur: yazılan blok, n: o bloktan kaç harf kırıldı
-  function drawWall(words, B, up, cur, n, mine) {
-    words.forEach(function (s, i) {
-      if (!up[i]) return;
-      var b = B[i], c = INK[(i * 3 + Math.floor(i / 7)) % INK.length], k = i === cur ? n : 0, on = mine && i === cur;
-      ctx.font = 'bold ' + B.fs + 'px ' + FONT;
-      var tx = b.x + b.w / 2 - ctx.measureText(s).width / 2, ex = k ? tx + ctx.measureText(s.slice(0, k)).width : b.x, y1 = b.y + b.h, j = Math.min(5, b.h / 7);
-      ctx.beginPath(); ctx.moveTo(ex, b.y); ctx.lineTo(b.x + b.w, b.y); ctx.lineTo(b.x + b.w, y1); ctx.lineTo(ex, y1);
-      if (k) for (var z = 1; z < 6; z++) ctx.lineTo(ex + (z % 2 ? -j : 0), y1 - b.h * z / 6); // kırık kenar
-      ctx.closePath(); ctx.fillStyle = grad(b.y, y1, [[0, '#ffffff'], [0.3, c[1]], [1, c[1]]]); ctx.fill();
-      ctx.lineWidth = on ? 3 : 1; ctx.strokeStyle = on ? '#1d4fb8' : c[2]; ctx.stroke();
-      if (k) { // çatlaklar
-        ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(60,40,30,.55)'; ctx.beginPath();
-        ctx.moveTo(ex, b.y + b.h * 0.3); ctx.lineTo(ex + b.h * 0.25, b.y + b.h * 0.16); ctx.lineTo(ex + b.h * 0.5, b.y + b.h * 0.2);
-        ctx.moveTo(ex, b.y + b.h * 0.8); ctx.lineTo(ex + b.h * 0.3, b.y + b.h * 0.88); ctx.stroke();
-      }
-      text(s.slice(k), ex > b.x ? ex : tx, b.y + b.h / 2 + 1, B.fs, c[0], 'left', true);
-    });
-  }
-  function wallDust(b, i, all) { // kırılan parçalar
-    var c = INK[(i * 3 + Math.floor(i / 7)) % INK.length][2]; burst(b.x + b.w / 2, b.y + b.h / 2, c); if (all) { burst(b.x + b.w * 0.2, b.y + b.h / 2, c); burst(b.x + b.w * 0.8, b.y + b.h / 2, c); }
-  }
-  function wallGround() { sky(); ctx.fillStyle = grad(GROUND, H, [[0, '#7d8fa8'], [1, '#4d5c74']]); ctx.fillRect(0, GROUND, W, H - GROUND); }
+  // Duvarın görüntüsü ve yıkılma efektleri duvar.js içinde
+  var DV = APP.DUVAR;
   function wallRate(n) { return Math.round(rateOf(n) * 0.85); } // rakibin hızı: kelimeyi arayıp bulma payı düşülmüş
-  var MY = [12, 28, 580, GROUND - 28], HIS = [622, 28, 310, GROUND - 28]; // duvarların yeri: x, y, genişlik, yükseklik
+  var MY = [12, 28, 580, 248], HIS = [622, 28, 310, 248]; // duvarların yeri: x, y, genişlik, yükseklik
 
   MAKE.duvar = function () {
     var words = wallWords(LV, byInt(12, 18, 21, 24)), me = new Wall(words), pc = new Wall(words), order = shuffle(words.map(function (w, i) { return i; }));
-    var A = wallBoxes(words, MY[0], MY[1], MY[2], MY[3]), B = wallBoxes(words, HIS[0], HIS[1], HIS[2], HIS[3]), part = 0, delay = 1.5;
+    var A = DV.build(words, MY[0], MY[1], MY[2], MY[3]), B = DV.build(words, HIS[0], HIS[1], HIS[2], HIS[3]), part = 0, delay = 1.5, end = 0, endT = 0;
+    function over() { end = 1.3; endT = G.t; } // son tuğlalar da yere düşsün, sonra sonuç gösterilsin
     return {
       margin: function () { return pc.left / words.length; }, pcLeft: function () { return pc.left; }, left: function () { return me.left; },
       update: function (dt) {
+        if (end) { G.t = endT; if ((end -= dt) <= 0) endGame(); return; }
         if ((delay -= dt) > 0) return; // siz ilk kelimeyi okurken bilgisayar da bekler
         part += wallRate(LV) / 60 * dt * (1 + 0.25 * Math.sin(G.t * 0.7));
         var i = order[0];
-        if (part >= words[i].length) {
-          part -= words[i].length; order.shift(); pc.hit(i); wallDust(B[i], i);
-          if (!pc.left) endGame();
-        }
+        if (part >= words[i].length) { part -= words[i].length; order.shift(); pc.hit(i); if (!pc.left) over(); }
       },
       key: function (ch) {
+        if (end) return;
         me.key(ch, function (i) {
-          var b = A[i]; wallDust(b, i, true); addScore(Math.round(words[i].length * 10 * comboMult()), b.x + b.w / 2, b.y);
-          if (!me.left) { addScore((pc.len - pc.done) * 5); G.win = true; endGame(); }
+          var b = A[i]; addScore(Math.round(words[i].length * 10 * comboMult()), b.x + b.w / 2, b.y + A.dy[i]);
+          if (!me.left) { addScore((pc.len - pc.done) * 5); G.win = true; over(); }
         });
       },
-      back: function () { me.release(); }, hint: function () { return me.hint(); }, typed: function () { return me.typed(); },
+      back: function () { me.release(); }, hint: function () { return me.left ? me.hint() : null; }, typed: function () { return me.typed(); },
       info: function () { return me.left + ' blok, rakip ' + pc.left; },
       draw: function () {
-        wallGround();
-        text('Sizin duvarınız: ' + me.left + ' blok', MY[0], 14, 13, inkOnSky(), 'left', true); text('Bilgisayar: ' + pc.left + ' blok', HIS[0], 14, 13, inkOnSky(), 'left', true);
-        drawWall(words, A, me.up, me.cur, me.buf.length, true);
-        drawWall(words, B, pc.up, pc.left ? order[0] : -1, Math.floor(part));
+        DV.scene();
+        text('Sizin duvarınız: ' + me.left + ' blok', MY[0], 12, 13, inkOnSky(), 'left', true); text('Bilgisayar: ' + pc.left + ' blok', HIS[0], 12, 13, inkOnSky(), 'left', true);
+        DV.draw(A, me.up, me.cur, me.buf.length, true);
+        DV.draw(B, pc.up, pc.left ? order[0] : -1, Math.floor(part));
       }
     };
   };
@@ -668,7 +634,7 @@
   function view1(id) { ['games-menu', 'game-levels', 'net-lobby', 'game-play'].forEach(function (x) { $('#' + x).classList.toggle('hidden', x !== id); }); }
 
   function newRound(id, opts) {
-    fx = [];
+    fx = []; DV.reset(); DV.use(ctx, view, calm);
     G = { id: id, mixed: !!(opts && opts.mixed), t: 0, score: 0, combo: 0, maxCombo: 0, words: 0, hits: 0, errs: 0, lives: 0, state: 'count', count: 3 };
     G.g = MAKE[id](); // MAKE içinde G okunabilir
     G.lives = G.g.lives || 0;
@@ -680,11 +646,12 @@
     if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); }
     focusGame();
   }
+  function setCalm() { calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
   function play(id, n) {
     LV = n || curLevel(id); myLv(id).cur = LV;
     var s = APP.session(); if (s && s.state === 'running') APP.pause();
     view1('game-play'); fitCanvas(); buildKeyboard();
-    calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    setCalm();
     G = null;
     if (id === 'karisik') { mix = { order: shuffle(MIX), i: 0, sum: { score: 0, words: 0, hits: 0, errs: 0, maxCombo: 0, t: 0 }, parts: [] }; newRound(mix.order[0], { mixed: true }); }
     else { mix = null; newRound(id); }
@@ -703,10 +670,11 @@
     }
     if (!G) return;
     paintHud(); draw();
-    if (G.state !== 'over') raf = requestAnimationFrame(loop);
+    if (G.state === 'over' && !G.endAt) G.endAt = t;
+    if (G.state !== 'over' || (G.g.after && t - G.endAt < 2500)) raf = requestAnimationFrame(loop); // after: yarış bitince de parçalar yere düşsün
   }
   function draw() {
-    ctx.setTransform(view, 0, 0, view, 0, 0); ctx.clearRect(0, 0, W, H);
+    DV.use(ctx, view, calm); ctx.setTransform(view, 0, 0, view, 0, 0); ctx.clearRect(0, 0, W, H);
     G.g.draw(); drawFx();
     if (G.state === 'count' || G.state === 'wait') {
       ctx.fillStyle = 'rgba(60,72,92,.55)'; ctx.fillRect(0, G.state === 'wait' ? 96 : 0, W, G.state === 'wait' ? 40 : H);
@@ -845,13 +813,13 @@
   APP.openGames = openMenu;
   // Ağ yarışı (agyaris.js) oyun ekranını, klavyeyi ve çizimleri buradan kullanır
   APP.KIT = {
-    W: W, H: H, Wall: Wall, wallWords: wallWords, wallBoxes: wallBoxes, drawWall: drawWall, wallDust: wallDust, wallGround: wallGround, ink: inkOnSky, MY: MY, HIS: HIS, Stream: Stream, streamText: streamText, car: car, road: road, sky: sky, text: text, gdata: gdata, reached: function () { return reachedLesson(APP.user()); }, levelName: levelName, acc: acc,
+    W: W, H: H, Wall: Wall, wallWords: wallWords, ink: inkOnSky, MY: MY, HIS: HIS, Stream: Stream, streamText: streamText, car: car, road: road, sky: sky, text: text, gdata: gdata, reached: function () { return reachedLesson(APP.user()); }, levelName: levelName, acc: acc,
     levelLetters: levelLetters, allLetters: allLetters, wordsFor: wordsFor, // piyano.js
     view: view1, close: function () { G = null; },
     ctx: function () { return ctx; },
     start: function (game, title) { // game: { stream, tick, key, draw, ... }
       var s = APP.session(); if (s && s.state === 'running') APP.pause();
-      mix = null; fx = []; APP.show('screen-games'); view1('game-play'); fitCanvas(); buildKeyboard();
+      mix = null; fx = []; APP.show('screen-games'); view1('game-play'); fitCanvas(); buildKeyboard(); setCalm();
       G = { id: 'ag', net: true, t: 0, score: 0, combo: 0, maxCombo: 0, words: 0, hits: 0, errs: 0, lives: 0, limit: 0, state: 'count', count: 5, g: game };
       $('#game-title').textContent = title; $('#game-how').textContent = game.how || GAMES.ag.how;
       $('#game-over').classList.add('hidden'); $('#game-pause').classList.add('hidden');

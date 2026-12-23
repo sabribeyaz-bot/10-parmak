@@ -217,6 +217,13 @@
       applauseSynth();
     }
   }
+  function fxOn() { var u = APP.user(); return !!(u && u.prefs.doneSound && vol() > 0 && audio()); }
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function boom(t, dur, f0, f1, gain) { // tok gümbürtü
+    if (!(gain > 0)) return;
+    var o = actx.createOscillator(), g = actx.createGain(); o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g); g.connect(outNode(actx)); o.start(t); o.stop(t + dur + 0.02);
+  }
   var SND = {
     key: function () { var u = APP.user(); if (u && u.prefs.keySound) keyClick(false); },
     err: function () {
@@ -230,6 +237,14 @@
       else { beep(440, 0.2, 'triangle', 0.14 * v); beep(330, 0.3, 'triangle', 0.14 * v, 0.2); }
     },
     pop: function () { var u = APP.user(); if (!u || !u.prefs.doneSound) return; var v = vol(); beep(740, 0.07, 'triangle', 0.12 * v); beep(1110, 0.10, 'triangle', 0.10 * v, 0.05); }, // oyunlarda hedef vuruldu
+    // Duvar yık: tuğla kopması, bloğun yıkılması, üstteki parçanın oturması (g: ses gücü, rakiplerinki daha kısık)
+    chip: function () { if (!fxOn()) return; var t = actx.currentTime, v = vol(); burst(t, 0.05, rand(1500, 2400), 0.9, 0.2 * v); burst(t + 0.012, 0.09, rand(420, 700), 1.1, 0.34 * v); },
+    crash: function (g) {
+      if (!fxOn()) return; var t = actx.currentTime, v = vol() * g;
+      boom(t, 0.42, 120, 38, 0.3 * v); burst(t, 0.4, 260, 0.5, 0.85 * v); burst(t, 0.16, 1300, 0.6, 0.42 * v); burst(t + 0.05, 0.75, 700, 0.35, 0.2 * v);
+      for (var i = 0; i < (g < 1 ? 5 : 13); i++) { var k = t + 0.1 + Math.random() * 0.75; burst(k, rand(0.03, 0.08), rand(500, 2300), 2.2, rand(0.12, 0.4) * v * (1.1 - (k - t))); } // yere düşen tuğlalar
+    },
+    thud: function (g) { if (!fxOn()) return; var t = actx.currentTime, v = vol() * g; boom(t, 0.2, 95, 45, 0.24 * v); burst(t, 0.16, 300, 0.7, 0.4 * v); },
     applause: function () { var u = APP.user(); if (u && u.prefs.applause !== false) applause(); }
   };
   // "Tebrikler!" kutlaması
