@@ -256,23 +256,14 @@
   }
 
   // ------------------------------------------------------------------ çizim
-  // Arka plan: gökyüzü, bulutlar, uzak tepeler ve taşlı zemin. Yıkılan yerlerden görünür.
+  // Arka plan: HD manzara ve taşlı zemin. Yıkılan yerlerden görünür.
   var back = null;
   function scene() {
     var key = view + (dark() ? 'd' : 'l');
     if (!back || back.key !== key) {
       prepare(); back = canvas(W * view, H * view); back.key = key;
-      var c = back.getContext('2d'), night = dark(), g, x, y, k; c.scale(view, view);
-      g = c.createLinearGradient(0, 0, 0, GROUND); (night ? [[0, '#26334a'], [0.6, '#5a6580'], [1, '#a98a80']] : [[0, '#8fbfe8'], [0.6, '#cfe4f4'], [1, '#f3ead8']]).forEach(function (s) { g.addColorStop(s[0], s[1]); });
-      c.fillStyle = g; c.fillRect(0, 0, W, H);
-      var small = canvas(236, 75), sc = small.getContext('2d'), im = sc.createImageData(236, 75); // bulutlar
-      for (y = 0; y < 75; y++) for (x = 0; x < 236; x++) { k = (y * 236 + x) * 4; var a = clamp((coarse[(y * 3 & 511) * N + (x + 40)] - 0.5) * 5, 0, 1) * (1 - y / 75); im.data[k] = im.data[k + 1] = im.data[k + 2] = night ? 150 : 255; im.data[k + 3] = a * (night ? 90 : 215); }
-      sc.putImageData(im, 0, 0); c.imageSmoothingQuality = 'high'; c.drawImage(small, 0, 0, W, 250);
-      (night ? ['#5d6377', '#434e58', '#2f3c3c'] : ['#a9bfcc', '#86a58f', '#5f8558']).forEach(function (col, i) { // tepeler
-        c.fillStyle = col; c.beginPath(); c.moveTo(0, H);
-        for (x = 0; x <= W; x += 4) c.lineTo(x, 188 + i * 30 - Math.sin(x / (170 - i * 35) + i * 2) * (16 - i * 3) - coarse[(i * 90 + 20) * N + (x >> 1)] * 26);
-        c.lineTo(W, H); c.fill();
-      });
+      var c = back.getContext('2d'), night = dark(), im, x, y, k; c.scale(view, view);
+      var keep = ctx; APP.HD.use(c, view, true); APP.HD.sky(); APP.HD.clouds(); APP.HD.use(keep, view, calm); // manzara grafik.js'ten
       var gh = H - GROUND + 6, gw = Math.round(W * view), gc = canvas(gw, gh * view), gg = gc.getContext('2d'); im = gg.createImageData(gc.width, gc.height); // zemin
       for (y = 0; y < gc.height; y++) for (x = 0; x < gw; x++) {
         k = (y * gw + x) * 4; var f = fine[(y * 2 & 511) * N + (x & 511)], q = grain[(y * 5 & 511) * N + (x * 3 + y & 511)], v = (0.55 + f * 0.6 + (q - 0.5) * 0.16) * (night ? 0.6 : 1) * (0.72 + 0.34 * y / gc.height);

@@ -176,7 +176,7 @@
           K.text(H.names[id].slice(0, 16) + ': ' + state, K.HIS[0], K.HIS[1] + i * step - (i ? 10 : 14), 12, K.ink(), 'left', true);
           DV.draw(B[id], prog, -1);
         });
-        if (R && R.my.f) K.text('Duvarınızı yıktınız! ' + H.place() + '. sıradasınız.', K.MY[0] + K.MY[2] / 2, 130, 18, K.ink(), 'center', true);
+        if (R && R.my.f) APP.HD.pill('Duvarınızı yıktınız! ' + H.place() + '. sıradasınız.', K.MY[0] + K.MY[2] / 2, 130, 18, '#fff', 'center', '#34d399');
       }
     };
   }
@@ -293,7 +293,7 @@
       info: function () { return R && G && G.state !== 'count' ? place() + '. sıradasınız' : 'Hazır olun'; },
       draw: function () {
         var c = K.ctx(), n = m.ids.length, lh = (K.H - 146) / n, x0 = 210, x1 = K.W - 58;
-        K.sky(); K.road(0);
+        K.road(0);
         c.fillStyle = '#f2f2e0'; for (var l = 1; l < n; l++) for (var dx = 0; dx < K.W; dx += 60) c.fillRect(dx, 145 + lh * l, 30, 2);
         for (var y = 0; y < (K.H - 150) / 8; y++) for (var k = 0; k < 2; k++) { c.fillStyle = (y + k) % 2 ? '#111' : '#fff'; c.fillRect(x1 + 36 + k * 8, 146 + y * 8, 8, Math.min(8, K.H - 4 - 146 - y * 8)); }
         m.ids.forEach(function (id, i) {
@@ -303,7 +303,7 @@
           K.car(x0 + (x1 - x0) * shown[id], y, COLORS[i], names[id] + (me ? ' (siz)' : ''), shown[id] * len * 2, state, lh);
         });
         st.draw(44, 24);
-        if (R && R.my.f) K.text('Bitirdiniz! ' + place() + '. sıradasınız. Diğerleri bekleniyor…', K.W / 2, 96, 16, document.body.classList.contains('dark') ? '#fff' : '#0b3fa8', 'center', true);
+        if (R && R.my.f) APP.HD.pill('Bitirdiniz! ' + place() + '. sıradasınız. Diğerleri bekleniyor…', K.W / 2, 98, 16, '#fff', 'center', '#34d399');
       }
     };
     if (own) { // sayaç, süre ve sıra ortak; yazma ve çizim oyunun kendisinin

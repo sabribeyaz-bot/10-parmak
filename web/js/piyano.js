@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var APP = window.APP, $ = APP.$, $$ = APP.$$, esc = APP.esc;
-  var W = 944, H = 300, TOP = 40, PY = 216; // yazı şeridi, nota yolu, piyano tuşları
+  var W = 944, H = 300, HD = APP.HD, TOP = HD.PIANO.top, PY = HD.PIANO.y; // yazı şeridi, nota yolu, piyano tuşları
   var FONT = '"Segoe UI", "DejaVu Sans", Verdana, Tahoma, sans-serif', MONO = 'Consolas, "Cascadia Mono", "Courier New", monospace';
   var SRC = {
     ders: ['Dersin kelimeleri', 'Seçtiğiniz dersin harf ve kelimeleri, karışık sırayla. Hedef hızda yazdıkça müzik kesilmeden çalar.'],
@@ -133,59 +133,54 @@
   function hit(m, color) {
     glow[m] = { a: 1, c: color }; if (calm || !P.keys[m]) return;
     var k = P.keys[m];
-    for (var i = 0; i < 9; i++) fx.push({ x: k.x + k.w * Math.random(), y: PY - 2, vx: (Math.random() - 0.5) * 70, vy: -40 - Math.random() * 110, life: 0.65, c: color });
+    for (var i = 0; i < 16; i++) fx.push({ x: k.x + k.w * (0.2 + Math.random() * 0.6), y: PY - 2, vx: (Math.random() - 0.5) * 110, vy: -50 - Math.random() * 170, life: 0.4 + Math.random() * 0.4, c: color, r: 0.8 + Math.random() * 1.4 });
   }
-  function draw() {
-    ctx.setTransform(view, 0, 0, view, 0, 0);
-    var g = ctx.createLinearGradient(0, 0, 0, PY); g.addColorStop(0, '#0b1020'); g.addColorStop(1, '#1d2947'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  function draw() { // görüntülerin hepsi grafik.js içinde (APP.HD)
+    HD.use(ctx, view, calm); ctx.setTransform(view, 0, 0, view, 0, 0); HD.stage();
     var m, k, col = P.color;
-    for (m = P.lo; m <= P.hi; m++) if (m % 12 === 0 || m % 12 === 5) { ctx.fillStyle = m % 12 ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.13)'; ctx.fillRect(P.keys[m].x, TOP, 1, PY - TOP); }
+    for (m = P.lo; m <= P.hi; m++) if (m % 12 === 0 || m % 12 === 5) { ctx.fillStyle = m % 12 ? 'rgba(255,255,255,.06)' : 'rgba(255,255,255,.16)'; ctx.fillRect(P.keys[m].x, TOP, 1, PY - TOP); }
     ctx.save(); ctx.beginPath(); ctx.rect(0, TOP, W, PY - TOP); ctx.clip();
+    for (m in glow) if (P.keys[m]) HD.beam(P.keys[m], glow[m].a, glow[m].c);
     if (P.free) P.trail.forEach(function (t) { // serbest çalmada notalar yukarı süzülür
-      k = P.keys[t.m]; var y = PY - (P.t - t.t) * 70; ctx.globalAlpha = Math.max(0, 1 - (P.t - t.t) / 2.6); rr(k.x + 3, y - 22, k.w - 6, 20, 6); ctx.fillStyle = black(t.m) ? '#a78bfa' : col; ctx.fill(); ctx.globalAlpha = 1;
+      k = P.keys[t.m]; var y = PY - (P.t - t.t) * 70, a = Math.max(0, 1 - (P.t - t.t) / 2.6); if (a > 0) { ctx.globalAlpha = a; HD.note(k.x + 3, y - 24, k.w - 6, 20, black(t.m) ? '#a78bfa' : col, a > 0.35 ? 1 : 0); ctx.globalAlpha = 1; }
     });
     else for (var i = Math.max(0, P.i - 6); i < P.notes.length; i++) {
       var n = P.notes[i], y1 = PY - (n.y - P.cam), h = n.h - 3; if (y1 < TOP) break; if (y1 - h > PY) continue;
       k = P.keys[n.m]; var nota = P.src === 'nota', cur = i === (nota ? P.p : P.i) && P.state !== 'over', bw = Math.max(k.w - 6, 24), x = k.x + (k.w - bw) / 2;
-      if (n.bar) { ctx.fillStyle = 'rgba(255,255,255,.09)'; ctx.fillRect(0, y1, W, 1); }
-      ctx.globalAlpha = i < P.i ? 0.3 : cur ? 1 : 0.86; rr(x, y1 - h, bw, h, 7); ctx.fillStyle = black(n.m) ? '#7c3aed' : col; ctx.fill();
-      if (cur) { ctx.lineWidth = 2.5; ctx.strokeStyle = nota && P.wrong ? '#ff6b6b' : '#fff'; ctx.stroke(); }
-      if (nota && i >= P.i) text(i < P.p ? '✓' : P.text[i], x + bw / 2, y1 - 11, cur ? 19 : 16, '#fff', 'center', true);
-      ctx.globalAlpha = 1;
+      if (n.bar) { ctx.fillStyle = 'rgba(255,255,255,.13)'; ctx.fillRect(0, y1, W, 1); }
+      HD.note(x, y1 - h, bw, h, black(n.m) ? '#8b5cf6' : col, i < P.i ? 0 : cur ? 2 : 1, nota && P.wrong);
+      if (nota && i >= P.i) { ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 3 * view; text(i < P.p ? '✓' : P.text[i], x + bw / 2, y1 - 12, cur ? 20 : 16, '#fff', 'center', true); ctx.shadowBlur = 0; }
     }
-    fx.forEach(function (p) { ctx.globalAlpha = Math.max(0, p.life / 0.65); ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, 2.4, 0, 6.29); ctx.fill(); }); ctx.globalAlpha = 1;
-    ctx.restore();
-    if (!P.free && P.src !== 'nota' && P.state !== 'demo') { // müziğin nefesi: doldukça müzik sürer
-      var tk = P.state === 'over' ? 0 : P.tank / P.cap; ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(0, TOP - 4, W, 6);
-      ctx.fillStyle = P.rich ? '#facc15' : tk > 0.3 ? '#22c55e' : '#ef4444'; ctx.fillRect(0, TOP - 4, W * Math.max(0, tk), 6);
-    }
-    if (P.state === 'run' && P.wait > 0.6 && P.src !== 'nota') { rr(W / 2 - 170, TOP + 14, 340, 28, 8); ctx.fillStyle = 'rgba(185,28,28,.92)'; ctx.fill(); text('Müzik sizi bekliyor, yazmaya devam edin', W / 2, TOP + 29, 14, '#fff', 'center', true); }
+    ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    fx.forEach(function (p) { ctx.globalAlpha = Math.min(1, p.life * 2); ctx.strokeStyle = p.c; ctx.lineWidth = p.r * 1.6; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.045, p.y - p.vy * 0.045); ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = p.r * 0.5; ctx.stroke(); });
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.restore();
     // yazı şeridi
-    ctx.fillStyle = '#f1f5f9'; ctx.fillRect(0, 0, W, TOP - 4);
-    if (P.free) text('Serbest çalma: klavyeyle ya da fareyle çalın', W / 2, 18, 15, '#334155');
+    var g = ctx.createLinearGradient(0, 0, 0, TOP - 6); g.addColorStop(0, '#ffffff'); g.addColorStop(0.5, '#f3f6fa'); g.addColorStop(1, '#d8e1ec'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, TOP - 5);
+    if (P.free) text('Serbest çalma: klavyeyle ya da fareyle çalın', W / 2, 18, 15, '#334155', 'center', true);
     else {
-      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, TOP - 4); ctx.clip();
-      ctx.font = '24px ' + MONO; var cw = ctx.measureText('m').width, x0 = 236 - (P.scroll - 0) * cw;
-      ctx.fillStyle = P.wrong ? '#ffb4ac' : '#bfe8ff'; ctx.fillRect(x0 + P.p * cw - 1, 3, cw + 2, TOP - 10);
-      for (var q = Math.max(0, P.p - 20); q < Math.min(P.text.length, P.p + 60); q++) { var c = P.text[q]; text(q === P.p && c === ' ' ? '␣' : c, x0 + q * cw, 18, 24, q < P.p ? '#94a3b8' : '#b91c1c', 'left', false, MONO); }
-      ctx.restore();
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, TOP - 5); ctx.clip(); ctx.font = '24px ' + MONO; var cw = ctx.measureText('m').width;
+      HD.textLine(P.text, P.p, P.wrong, 236 + (P.p - P.scroll) * cw, 17.5, 22, 20, 60, MONO); ctx.restore();
     }
+    ctx.fillStyle = '#0b0f1c'; ctx.fillRect(0, TOP - 5, W, 6);
+    if (!P.free && P.src !== 'nota' && P.state !== 'demo') { // müziğin nefesi: doldukça müzik sürer
+      var tk = P.state === 'over' ? 0 : Math.max(0, P.tank / P.cap), tc = P.rich ? ['#fff3b0', '#facc15'] : tk > 0.3 ? ['#a7f3c0', '#22c55e'] : ['#fecaca', '#ef4444']; g = ctx.createLinearGradient(0, TOP - 4, 0, TOP); g.addColorStop(0, tc[0]); g.addColorStop(1, tc[1]);
+      ctx.save(); ctx.shadowColor = tc[1]; ctx.shadowBlur = 8 * view; rr(0, TOP - 4, Math.max(0.1, W * tk), 4, 2); ctx.fillStyle = g; ctx.fill(); ctx.restore();
+    }
+    if (P.state === 'run' && P.wait > 0.6 && P.src !== 'nota') HD.pill('Müzik sizi bekliyor, yazmaya devam edin', W / 2, TOP + 28, 15, '#fff', 'center', '#ff6b6b');
     // piyano
-    ctx.fillStyle = '#7f1d1d'; ctx.fillRect(0, PY - 1, W, 4);
     [false, true].forEach(function (blk) {
       for (m = P.lo; m <= P.hi; m++) {
-        if (black(m) !== blk) continue; k = P.keys[m]; var gl = glow[m], down = gl && gl.a > 0.45 ? 2 : 0, ph = blk ? 48 : H - PY - 4;
-        rr(k.x + (blk ? 0 : 0.5), PY + 3 + down - 4, k.w - (blk ? 0 : 1), ph + 4, blk ? 3 : 5); ctx.fillStyle = blk ? '#111827' : '#fbfbf7'; ctx.fill();
-        if (!blk) { ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1; ctx.stroke(); }
-        if (gl) { ctx.globalAlpha = gl.a * 0.85; ctx.fillStyle = gl.c; ctx.fill(); ctx.globalAlpha = 1; }
-        var lab = P.labels && P.labels[m];
-        if (blk) { if (lab) text(lab, k.x + k.w / 2, PY + 36, 12, '#fff', 'center', true); }
-        else { if (lab) text(lab, k.x + k.w / 2, H - 26, 14, '#0b3fa8', 'center', true); text(AD[m % 12], k.x + k.w / 2, H - 11, 10, '#64748b'); }
+        if (black(m) !== blk) continue; k = P.keys[m]; var gl = glow[m], down = gl ? Math.min(1, Math.max(0, (gl.a - 0.3) * 2.4)) : 0, lab = P.labels && P.labels[m];
+        (blk ? HD.blackKey : HD.whiteKey)(k, down, gl);
+        if (blk) { if (lab) text(lab, k.x + k.w / 2, PY + 38 + down * 3, 13, '#fff', 'center', true); }
+        else { if (lab) text(lab, k.x + k.w / 2, H - 31 + down * 3, 16, '#0b3fa8', 'center', true); text(AD[m % 12], k.x + k.w / 2, H - 15 + down * 3, 10, '#6b6455', 'center', true); }
       }
+      if (!blk) { var sh = ctx.createLinearGradient(0, PY + 4, 0, PY + 18); sh.addColorStop(0, 'rgba(0,0,0,.5)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = sh; ctx.fillRect(0, PY + 4, W, 14); } // kapağın tuşlara düşen gölgesi
     });
+    HD.fallboard();
     if (P.state === 'ready') {
-      ctx.fillStyle = 'rgba(11,16,32,.72)'; ctx.fillRect(0, TOP + 44, W, 74);
-      text(P.song.ad, W / 2, TOP + 68, 21, '#fff', 'center', true); text(P.src === 'nota' ? 'İlk notaya basın. Şarkı kendi ritminde akar, geç kalırsanız sizi bekler.' : 'Yazmaya başlayın. Dakikada ' + P.pace + ' karakterle müzik hiç kesilmez.', W / 2, TOP + 96, 14, '#dbeafe');
+      g = ctx.createLinearGradient(0, 0, W, 0); g.addColorStop(0, 'rgba(8,12,26,0)'); g.addColorStop(0.2, 'rgba(8,12,26,.86)'); g.addColorStop(0.8, 'rgba(8,12,26,.86)'); g.addColorStop(1, 'rgba(8,12,26,0)'); ctx.fillStyle = g; ctx.fillRect(0, TOP + 36, W, 76);
+      text(P.song.ad, W / 2, TOP + 61, 24, '#ffe7b0', 'center', true); text(P.src === 'nota' ? 'İlk notaya basın. Şarkı kendi ritminde akar, geç kalırsanız sizi bekler.' : 'Yazmaya başlayın. Dakikada ' + P.pace + ' karakterle müzik hiç kesilmez.', W / 2, TOP + 91, 14, '#dbeafe');
     }
   }
   function hud() {
@@ -395,7 +390,7 @@
     cv.addEventListener('pointerdown', function (e) { // serbest modda fare ve dokunma
       if (!P || !P.free || P.state !== 'run') return;
       var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H, found = null; if (y < PY) return;
-      for (var m = P.lo; m <= P.hi; m++) { var k = P.keys[m]; if (x >= k.x && x < k.x + k.w && (black(m) ? y < PY + 51 : found == null || !black(found))) found = m; }
+      for (var m = P.lo; m <= P.hi; m++) { var k = P.keys[m]; if (x >= k.x && x < k.x + k.w && (black(m) ? y < PY + 61 : found == null || !black(found))) found = m; }
       if (found != null) playFree(found);
     });
     $('#piano-back').addEventListener('click', back);
