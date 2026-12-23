@@ -6,7 +6,7 @@ Türkçe F ve Q klavye için on parmak yazma programı: dersler, oyunlar ve piya
 
 **Kurulum dosyası (Windows):** [Son sürüm sayfasından](https://github.com/sabribeyaz-bot/10-parmak/releases/latest) `10_Parmak_Kurulum_` ile başlayan exe'yi indirip çift tıklayın. Eski sürümün üstüne kurulur, kullanıcı kayıtları korunur, masaüstüne simge koyar. Ağda oynama da çalışır.
 
-**Kurmadan, tek dosya:** [10_Parmak_2.6_tek_dosya.html](10_Parmak_2.6_tek_dosya.html) sayfasını açın, sağ üstteki indirme düğmesine (Download raw file) basın, inen dosyaya çift tıklayın. Dersler, bütün oyunlar ve piyano çalışır. Ağda oynama bu dosyada yoktur.
+**Kurmadan, tek dosya:** [10_Parmak_2.7_tek_dosya.html](10_Parmak_2.7_tek_dosya.html) sayfasını açın, sağ üstteki indirme düğmesine (Download raw file) basın, inen dosyaya çift tıklayın. Dersler, bütün oyunlar ve piyano çalışır. Ağda oynama bu dosyada yoktur.
 
 **Ağda oynamak için:** Yeşil **Code** düğmesinden **Download ZIP** seçin, zip'i bir klasöre çıkarın, **10 Parmak.cmd** dosyasına çift tıklayın. Masaüstü kısayolu için **Masaustu kisayolu.cmd** dosyasını bir kez çalıştırın; eski sürümün kısayolunu da yeni sürüme çevirir. Masaüstündeki simgenin aynısı, program böyle açılınca görev çubuğunda da görünür, tek dosyalık sürüm tarayıcı sekmesinde açıldığı için orada tarayıcının simgesi kalır.
 
