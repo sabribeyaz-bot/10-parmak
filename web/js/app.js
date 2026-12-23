@@ -30,7 +30,7 @@
   function defaultDB() {
     return {
       version: 1,
-      settings: { fullscreenStart: false, teacherPin: null, lessonLock: false, passAcc: 90, passNet: { acemi: 60, orta: 100, ileri: 120 } },
+      settings: { fullscreenStart: false, teacherPin: null, lessonLock: false, passAcc: 90, passAccAcemi: 95, passNet: { acemi: 60, orta: 100, ileri: 120 } },
       users: [], activeUserId: null
     };
   }
@@ -40,8 +40,8 @@
       name: name, pin: pin || null, created: Date.now(), lastActive: null,
       layout: layout || 'q1', layoutChosen: !!layout, last: { f: 1, q: 1 },
       options: { mask: false, nobs: true, block: false, show: false },
-      prefs: { theme: 'klasik', kbColor: 'tema', fontFamily: 'consolas', fontSize: 'normal', hands: true, keyboard: true, countdown: true, nextLine: true, oneLine: false, fingerColors: true, goalMin: 15, keySound: true, errSound: true, doneSound: true, applause: true, volume: 100, symbol: '♦', soundProfile: 'daktilo' },
-      results: [], progress: {}, keyStats: {}, confusion: {}, customTexts: [], games: {}, playDays: {}
+      prefs: { theme: 'klasik', kbColor: 'tema', fontFamily: 'consolas', fontSize: 'normal', hands: true, keyboard: true, countdown: true, nextLine: true, oneLine: false, fingerColors: true, goalMin: 15, keySound: true, errSound: true, doneSound: true, applause: true, volume: 100, symbol: '♦', soundProfile: 'daktilo', dersBoyu: 'normal' },
+      results: [], progress: {}, keyStats: {}, confusion: {}, customTexts: [], games: {}, playDays: {}, dersV: 4
     };
   }
   function fixUser(u) {
@@ -55,8 +55,35 @@
     if (u.prefs.volV !== 2) { u.prefs.volume = Math.max(100, u.prefs.volume || 0); u.prefs.volV = 2; }
     if (!u.id) u.id = d.id;
     if (u.mufV) undoV3(u);
+    if (u.dersV !== 4) dersTasi(u);
     u.results.forEach(function (r) { if (r.type === 'test' && /Isınma/.test(r.title || '')) r.type = 'warmup'; }); // 2.4 ve öncesi ısınmayı hız testi sayıyordu
     return u;
+  }
+  // 2.7'de Q'ya ı, w ve x dersleri döndü, işaretler sıklık sırasına dizildi. Eski ilerleme aynı harf ya da işareti öğreten derse taşınır.
+  // Dizinin n. elemanı: 2.6'daki n+1. dersin yeni numarası (birden çok işareti olanlar birden çok derse), 0: dersi kalktı (é)
+  var DERS_TASI = {
+    q: [1, 2, 3, 4, 5, 27, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 2, 18, 18, 19, 20, 21, 22, 23, 25, 25, 27, 6, 49, [51, 31], 34, 31, 55, 51, 47, 28, 53, 54, 36, 52, 50, 58.2, 58.3, [33, 58.1], 0, [29, 58], 28, 30, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46],
+    f: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, [35, 30], [31, 32], 51, 34, 49, 55, 51, 47, 28, 53, 54, 36, 52, 50, 58.2, 58.3, [33, 58.1], 58.4, 29, 28, 58, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 25, 26, 27]
+  };
+  function dersTasi(u) {
+    function yeni(k) { // eski anahtar -> yeni anahtarlar
+      var m = /^([fq])(\d+)$/.exec(k || ''), y = m && DERS_TASI[m[1]][m[2] - 1];
+      return !m || y === undefined ? [k] : y ? [].concat(y).map(function (n) { return m[1] + n; }) : [];
+    }
+    var prog = {};
+    Object.keys(u.progress).forEach(function (k) {
+      var b = u.progress[k];
+      yeni(k).forEach(function (y) {
+        var a = prog[y]; if (!a) { prog[y] = Object.assign({}, b); return; }
+        a.tries = num(a.tries) + num(b.tries); a.bestNet = Math.max(num(a.bestNet), num(b.bestNet)); a.bestAcc = Math.max(num(a.bestAcc), num(b.bestAcc));
+        if (b.passed) { a.passed = true; a.passedAt = Math.min(a.passedAt || Infinity, b.passedAt || Infinity); if (!isFinite(a.passedAt)) delete a.passedAt; }
+      });
+    });
+    u.progress = prog;
+    u.results.forEach(function (r) { if (r.key) r.key = yeni(r.key)[0] || null; });
+    // Q'da 17. dersteki kullanıcının sırası ı harfine gelmiştir; o ders eskiden h tekrarıydı
+    ['f', 'q'].forEach(function (f) { var n = u.last[f]; if (f + n !== 'q17') u.last[f] = +(yeni(f + n)[0] || f + n).slice(1); });
+    u.dersV = 4;
   }
   // 4.x kurulumu (179 dersli müfredat) ilerlemeyi kendi ders numaralarına çevirmişti; 99 derslik numaralara geri alınır.
   // Parçalar: [99'luk ders no, 179'luk ders no, adet]
@@ -105,19 +132,47 @@
     ileri: { name: 'İleri düzey', from: 81, to: 99 }
   };
   function fam(layout) { return layout === 'f' ? 'f' : 'q'; }
-  function levelOf(n) { return n <= 58 ? 'acemi' : n <= 80 ? 'orta' : 'ileri'; }
+  function levelOf(n) { return n < 59 ? 'acemi' : n < 81 ? 'orta' : 'ileri'; }
   function lesson(f, n) { return window.DERSLER[f + n] || null; }
   function lessonTitle(f, n) { var l = lesson(f, n); return l ? l.t : (f.toUpperCase() + ' Ders ' + n); }
+  // Tekrar, karma ve ek derslerin numarası ondalıklıdır (3.5, 36.6, 58.1 ...); 1-99 sırası, oyun seviyeleri ve piyano değişmez
+  var numbers = {};
+  function lessonNumbers(f) { return numbers[f] || (numbers[f] = Object.keys(window.DERSLER).filter(function (k) { return k[0] === f; }).map(function (k) { return +k.slice(1); }).sort(function (a, b) { return a - b; })); }
+  function stepLesson(f, n, d) { var L = lessonNumbers(f); return L[L.indexOf(n) + d] || null; }
+  // Listelerde görünen kısa ad: "17: ı harfi", "Tekrar 1 (Ders 1-5)", "Ek ders 1: \\ ters eğik çizgi"
+  function lessonName(f, n) { return lessonTitle(f, n).replace(/^[QF] (Klavye, )?/, '').replace(/^(Orta|İleri) Düzey, /, '').replace(/^Ders /, ''); }
+  // Tercihlerdeki ders uzunluğuna göre yazılacak satırlar
+  function lessonLines(f, n) {
+    var l = lesson(f, n), boy = APP.user().prefs.dersBoyu;
+    return boy === 'kisa' ? l.k.map(function (i) { return l.l[i]; }) : boy === 'uzun' ? l.l.concat(l.x) : l.l;
+  }
+  // Kişinin zayıf tuşlarını çalıştıran satırlar; yalnızca o derse kadar öğretilmiş tuşlar ve kelimeler kullanılır
+  function weakLines(f, n, count) {
+    var u = APP.user(), known = {}, words = [], out = [], line = '';
+    lessonNumbers(f).forEach(function (i) { if (i > n || i % 1) return; var l = lesson(f, i); l.y.split('').forEach(function (c) { known[c] = 1; }); words = words.concat(l.l.join(' ').split(' ')); });
+    var weak = Object.keys(u.keyStats).filter(function (c) { var s = u.keyStats[c]; return known[c] && s.hit >= 20 && s.err / s.hit > 0.04; })
+      .sort(function (a, b) { var A = u.keyStats[a], B = u.keyStats[b]; return B.err / B.hit - A.err / A.hit; }).slice(0, 4);
+    if (!weak.length) return [];
+    var seen = {}; words = shuffle(words.filter(function (w) { if (seen['_' + w] || w.length < 3 || w.length > 14 || /^(.)\1+$/.test(w)) return false; seen['_' + w] = 1; return true; }));
+    for (var i = 0, miss = 0; out.length < count && miss < 8; i++) {
+      var c = weak[i % weak.length], j = words.findIndex(function (w) { return trLow(w).indexOf(c) >= 0; }); if (j < 0) { miss++; continue; }
+      var w = words.splice(j, 1)[0]; if ((line + ' ' + w).length > 52) { out.push(line); line = w; } else line += (line ? ' ' : '') + w;
+    }
+    return out;
+  }
+  // Acemide önce doğruluk: doğruluk barajı yüksek, hız barajı düşüktür
+  function targetAcc(n) { return levelOf(n) === 'acemi' ? DB.settings.passAccAcemi : DB.settings.passAcc; }
   function targetNet(n) { return DB.settings.passNet[levelOf(n)] || 60; }
   function isUnlocked(u, f, n) {
     if (!DB.settings.lessonLock || n <= 1) return true;
-    var p = u.progress[f + (n - 1)];
+    var p = u.progress[f + (Math.ceil(n) - 1)]; // tekrar ve ek dersler, bağlı oldukları ders geçilince açılır
     if (p && p.passed) return true;
-    for (var i = n; i <= 99; i++) { var q = u.progress[f + i]; if (q && q.passed) return true; }
+    for (var i = Math.ceil(n); i <= 99; i++) { var q = u.progress[f + i]; if (q && q.passed) return true; }
     return false;
   }
   APP.LEVELS = LEVELS; APP.fam = fam; APP.levelOf = levelOf; APP.lesson = lesson; APP.lessonTitle = lessonTitle;
-  APP.targetNet = targetNet; APP.isUnlocked = isUnlocked;
+  APP.stepLesson = stepLesson; APP.lessonNumbers = lessonNumbers; APP.lessonName = lessonName; APP.lessonLines = lessonLines;
+  APP.targetAcc = targetAcc; APP.targetNet = targetNet; APP.isUnlocked = isUnlocked;
 
   // ------------------------------------------------------------------ ses (WebAudio)
   var actx = null;
@@ -645,7 +700,7 @@
   }
 
   // ------------------------------------------------------------------ yazma oturumu
-  // S.mode: 'lesson' | 'test' | 'warmup' | 'custom' | 'drill'
+  // S.mode: 'lesson' | 'tur' (yeni harf için ek tur) | 'test' | 'warmup' | 'custom' | 'drill'
   var S = null;
   var tick = null;
   function newSession(cfg) {
@@ -654,7 +709,8 @@
       lines: cfg.lines.slice(), lineIdx: 0, buf: [], state: 'idle',
       startT: 0, pausedMs: 0, pauseT: 0,
       keystrokes: 0, errors: 0, doneChars: 0, doneCorrect: 0, stamps: [],
-      limitSec: cfg.limitSec || 0, refill: cfg.refill || null, errKeys: {}, lastKeyT: 0
+      limitSec: cfg.limitSec || 0, refill: cfg.refill || null, errKeys: {}, lastKeyT: 0,
+      tur: cfg.tur || null, keyLog: {}
     };
   }
   function activeMs() {
@@ -678,7 +734,7 @@
   APP.successIndex = successIndex;
   APP.session = function () { return S; };
 
-  function goalOf() { return S.mode === 'lesson' ? targetNet(S.n) : S.mode === 'test' ? DB.settings.passNet.orta || 100 : 0; } // göstergedeki hedef
+  function goalOf() { return S.mode === 'lesson' || S.mode === 'tur' ? targetNet(S.n) : S.mode === 'test' ? DB.settings.passNet.orta || 100 : 0; } // göstergedeki hedef
   function loadExercise(cfg) {
     if (S && (S.state === 'running' || S.state === 'paused' || S.state === 'countdown')) stopRun(true);
     S = newSession(cfg); scaleGauge(goalOf()); setGauge(0);
@@ -690,20 +746,68 @@
   function loadLesson(n, f) {
     var u = APP.user();
     f = f || fam(u.layout);
-    n = Math.max(1, Math.min(99, n | 0));
+    n = Math.max(1, Math.min(99, +n || 1)); if (!lesson(f, n)) n = Math.floor(n);
     var l = lesson(f, n);
     if (!l) { toast('Ders bulunamadı.'); return; }
     u.last[f] = n; save();
-    loadExercise({ mode: 'lesson', title: l.t, fam: f, n: n, lines: l.l });
+    var lines = lessonLines(f, n).slice();
+    // Zayıf tuşlar: derste bir, tekrarda iki satır; son cümleden önce gelir (Kısa boyda yalnız tekrarda)
+    var zayif = n > 3 && n < 59 && (l.h || u.prefs.dersBoyu !== 'kisa') ? weakLines(f, n, l.h ? 2 : 1) : []; lines.splice.apply(lines, [lines.length - 1, 0].concat(zayif));
+    loadExercise({ mode: 'lesson', title: l.t, fam: f, n: n, lines: lines });
   }
   APP.loadLesson = loadLesson;
+
+  // ------------------------------------------------------------------ yeni harf denetimi ve ek tur
+  // Ders ancak öğrettiği harf ya da işaret de öğrenilmişse geçilir: en az %95 doğruluk ve diğer harflere yakın hız.
+  var HARF_DOGRULUK = 95;
+  function median(a) { if (!a.length) return 0; a = a.slice().sort(function (x, y) { return x - y; }); return a[a.length >> 1]; }
+  function trLow(c) { return c.toLocaleLowerCase('tr'); }
+  // Bu çalışmada bir karakterin vuruş, hata ve süreleri (büyük harf sayıma girer, hıza girmez: Shift yavaşlatır)
+  function charLog(c) {
+    var o = { hit: 0, err: 0, ms: [] };
+    Object.keys(S.keyLog).forEach(function (k) { if (trLow(k) !== c) return; var x = S.keyLog[k]; o.hit += x.hit; o.err += x.err; if (k === c) o.ms = x.ms; });
+    return o;
+  }
+  function refSpeed(chars) { // diğer harflerin ortanca süresi; ilk derste bütün harfler yenidir, hepsi alınır
+    var all = [], other = [];
+    Object.keys(S.keyLog).forEach(function (k) { if (!/[a-zçğıöşü]/.test(k)) return; all = all.concat(S.keyLog[k].ms); if (chars.indexOf(k) < 0) other = other.concat(S.keyLog[k].ms); });
+    return median(other.length >= 15 ? other : all);
+  }
+  function checkChars(chars, ref) {
+    return chars.split('').map(function (c) {
+      var x = charLog(c), info = window.KLAVYE.keysFor(APP.user().layout, c), ms = median(x.ms), acc = x.hit ? (x.hit - x.err) / x.hit * 100 : 0;
+      var pay = info && info.keys.length > 1 ? 2.5 : /[a-zçğıöşü]/.test(c) ? 1.5 : 2; // Shift ya da Alt Gr isteyen ve üst sıradaki tuşlar doğal olarak yavaştır
+      var fast = !ref || !ms || ms <= Math.max(250, ref * pay);
+      return { c: c, hit: x.hit, err: x.err, acc: Math.floor(acc), kpm: ms ? Math.round(60000 / ms) : 0, ok: acc >= HARF_DOGRULUK && fast, slow: acc >= HARF_DOGRULUK && !fast };
+    });
+  }
+  function loadTur(key) {
+    var u = APP.user(), p = u.progress[key], f = key[0], n = +key.slice(1), l = lesson(f, n), cs = p && p.tur && p.tur.c;
+    if (!l || !cs) return;
+    var words = l.l.concat(l.x).join(' ').split(' ').filter(function (w) { return cs.split('').some(function (c) { return trLow(w).indexOf(c) >= 0; }); }), sec = cs.length > 3 ? 120 : 60;
+    var refill = function () {
+      var out = [], line = '', w = shuffle(words);
+      cs.split('').forEach(function (c) { out.push([c + c + c, c + c, c, c + c + c, c + c, c].join(' ')); }); if (out.length > 2) out = [out.map(function (x) { return x.slice(0, 3); }).join(' ')];
+      if (S && S.mode === 'tur' && S.lineIdx) out = [];
+      for (var i = 0; i < w.length && out.length < 12; i++) { if ((line + ' ' + w[i]).length > 40) { out.push(line); line = ''; } line += (line ? ' ' : '') + w[i]; }
+      return out.length ? out : [line];
+    };
+    loadExercise({ mode: 'tur', title: 'Ek tur: ' + cs.split('').join(' ') + ' (' + sec / 60 + ' dk)', fam: f, n: n, lines: refill(), limitSec: sec, refill: refill, tur: { key: key, c: cs, ref: p.tur.ref } });
+  }
+  function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  // Bir karakter nasıl yazılır: "Alt Gr + T", "Shift + 5"
+  function keyHint(c) {
+    var L = window.KLAVYE.LAYOUTS[APP.user().layout], m = L.map[c]; if (!m || !L.keys[m.key]) return '';
+    return (m.shift ? 'Shift + ' : m.altgr ? 'Alt Gr + ' : '') + (L.keys[m.key].lo || '').toLocaleUpperCase('tr');
+  }
+  APP.loadTur = loadTur; APP.keyHint = keyHint;
 
   function start() {
     if (!S) return;
     if (S.state === 'countdown') return;
     if (S.state === 'running') { pause(); return; }
     if (S.state === 'paused') { resume(); return; }
-    if (S.state === 'done') { S = newSession({ mode: S.mode, title: S.title, fam: S.fam, n: S.n, textId: S.textId, lines: S.origLines || S.lines, limitSec: S.limitSec, refill: S.refill }); }
+    if (S.state === 'done') { S = newSession({ mode: S.mode, title: S.title, fam: S.fam, n: S.n, textId: S.textId, lines: S.origLines || S.lines, limitSec: S.limitSec, refill: S.refill, tur: S.tur }); }
     S.origLines = S.lines.slice();
     audio();
     var u = APP.user();
@@ -733,7 +837,7 @@
   }
   function resume() {
     if (!S || S.state !== 'paused') return;
-    S.pausedMs += now() - S.pauseT; S.state = 'running';
+    S.pausedMs += now() - S.pauseT; S.state = 'running'; S.lastKeyT = 0; // duraklama tuş süresine karışmasın
     $('#pause-overlay').classList.add('hidden');
     updateButtons(); focusInput();
   }
@@ -757,23 +861,42 @@
     updateButtons();
     if (!m.keystrokes) { if (!silent) toast('Hiç yazılmadığı için sonuç kaydedilmedi.'); resetView(); return; }
     var u = APP.user();
-    var target = S.mode === 'lesson' ? targetNet(S.n) : (DB.settings.passNet.orta || 100);
-    var passed = S.mode === 'lesson' && complete && m.acc >= DB.settings.passAcc && m.net >= target;
+    var target = S.mode === 'lesson' || S.mode === 'tur' ? targetNet(S.n) : (DB.settings.passNet.orta || 100);
+    var passed = S.mode === 'lesson' && complete && m.acc >= targetAcc(S.n) && m.net >= target;
+    var les = S.mode === 'lesson' ? lesson(S.fam, S.n) : null, harf = null, eksik = '', ref = 0;
+    if (complete && les && les.y) { ref = refSpeed(les.y); harf = checkChars(les.y, ref); }
+    else if (complete && les && les.h) harf = checkChars(les.h, 0).filter(function (h) { h.ok = h.hit < 8 || h.acc >= DB.settings.passAcc; return !h.ok; }).slice(0, 3); // tekrarda unutulan harfler
+    if (harf && !harf.length) harf = null;
+    if (complete && S.mode === 'tur') { ref = Math.max(S.tur.ref || 0, refSpeed(S.tur.c)); harf = checkChars(S.tur.c, ref); }
+    if (harf && S.mode === 'tur') { // kısa turda tek hata hoş görülür; yeterince yazılmamışsa sayılmaz
+      var az = harf.length > 1 ? Math.max(5, Math.ceil(20 / harf.length)) : 12;
+      harf.forEach(function (h) { if (h.hit < az) { h.ok = false; h.few = true; } else if (!h.ok && !h.slow && h.err <= 1) h.ok = true; });
+    }
+    if (harf) eksik = harf.filter(function (h) { return !h.ok; }).map(function (h) { return h.c; }).join('');
+    var genel = passed; // doğruluk ve hız barajı aşıldı, sıra yeni harfte
+    if (eksik) passed = false;
+    if (S.mode === 'tur') passed = !!complete && !eksik;
     var r = {
-      t: Date.now(), type: S.mode, key: S.mode === 'lesson' ? S.fam + S.n : null, title: S.title,
+      t: Date.now(), type: S.mode, key: S.mode === 'lesson' ? S.fam + S.n : S.mode === 'tur' ? S.tur.key : null, title: S.title,
       sec: Math.round(m.sec), typed: m.typed, correct: m.correct, keystrokes: m.keystrokes, errors: m.errors,
       gross: Math.round(m.gross), net: Math.round(m.net), acc: Math.round(m.acc * 10) / 10,
       index: successIndex(m, target), complete: !!complete, passed: !!passed, target: target,
       layout: u.layout, limit: S.limitSec || 0, errKeys: S.errKeys
     };
+    if (harf) { r.harf = harf; r.genel = genel; }
     u.results.push(r);
     if (u.results.length > 3000) u.results.splice(0, u.results.length - 3000);
     u.lastActive = r.t;
-    if (r.key) {
+    if (r.type === 'tur') {
+      var pt = u.progress[r.key];
+      if (pt && passed) { pt.passed = true; pt.passedAt = pt.passedAt || r.t; delete pt.tur; }
+      else if (pt && eksik) pt.tur = { c: eksik, ref: ref };
+    } else if (r.key) {
       var p = u.progress[r.key] || (u.progress[r.key] = { tries: 0, bestNet: 0, bestAcc: 0, passed: false });
       p.tries++;
       if (complete) { p.bestNet = Math.max(p.bestNet, r.net); p.bestAcc = Math.max(p.bestAcc, r.acc); }
-      if (passed) { p.passed = true; p.passedAt = p.passedAt || r.t; }
+      if (passed) { p.passed = true; p.passedAt = p.passedAt || r.t; delete p.tur; }
+      else if (genel && eksik) p.tur = { c: eksik, ref: ref };
     }
     if (S.textId && S.textId.indexOf('ek_') === 0) { // ek dersler: hız barajı yok, bitirmek ve doğruluk yeter
       var ek = u.progress[S.textId] || (u.progress[S.textId] = { tries: 0, bestNet: 0, bestAcc: 0, passed: false }); ek.tries++;
@@ -808,6 +931,7 @@
   function recordKey(exp, ok, dt) {
     var u = APP.user(); var k = exp === '\n' ? '\n' : exp;
     recordStat(u, k, ok, dt);
+    var g = S.keyLog[k] || (S.keyLog[k] = { hit: 0, err: 0, ms: [] }); g.hit++; if (!ok) g.err++; else if (dt >= 40 && S.buf.length) g.ms.push(Math.min(dt, 5000)); // satırın ilk harfinde Enter süresi de var
     if (!ok) S.errKeys[k] = (S.errKeys[k] || 0) + 1;
   }
   // Kalıcı tuş istatistiği (dersler ve oyunlar ortak kullanır)
@@ -1070,10 +1194,12 @@
       $('#time-text').textContent = 'Süre ' + fmtTime(m ? m.sec : 0);
     }
     var tg = '';
-    if (S.mode === 'lesson') tg = 'Hedef: %' + DB.settings.passAcc + ' doğruluk, ' + targetNet(S.n) + ' net kar/dk';
+    if (S.mode === 'lesson') tg = 'Hedef: %' + targetAcc(S.n) + ' doğruluk, ' + targetNet(S.n) + ' net kar/dk';
+    else if (S.mode === 'tur') tg = 'Ek tur • hedef: %' + HARF_DOGRULUK + ' doğruluk';
     else if (S.mode === 'test') tg = 'Hız testi • ' + Math.round(S.limitSec / 60) + ' dk';
     else if (S.mode === 'warmup') tg = 'Isınma • ' + Math.round(S.limitSec / 60) + ' dk';
     else tg = S.mode === 'drill' ? 'Zayıf tuş alıştırması' : 'Serbest metin';
+    if ((S.mode === 'lesson' || S.mode === 'tur') && S.state !== 'running') { var yeni = S.mode === 'tur' ? S.tur.c : lesson(S.fam, S.n).y; if (yeni && yeni.length < 3) tg += ' • ' + yeni.split('').map(function (c) { var h = keyHint(c); return h && h !== c.toLocaleUpperCase('tr') ? c + ' = ' + h : ''; }).filter(Boolean).join(', '); tg = tg.replace(/ • $/, ''); }
     $('#target-text').textContent = tg;
   }
 
@@ -1088,13 +1214,15 @@
     if (S.mode === 'lesson') {
       var p = u.progress[S.fam + S.n];
       if (p && p.passed) { st.classList.add('passed'); st.textContent = '✓ Geçildi • en iyi ' + p.bestNet + ' net'; }
+      else if (p && p.tur) { st.innerHTML = '<button type="button" class="tur-btn" id="tur-btn"></button>'; $('#tur-btn').textContent = 'Kalan: ' + p.tur.c.split('').join(' ') + ' • ek turu yap'; }
       else if (p) st.textContent = p.tries + ' deneme • en iyi ' + (p.bestNet || 0) + ' net';
       else st.textContent = 'Yeni ders';
       if (!isUnlocked(u, S.fam, S.n)) st.textContent = '🔒 Kilitli ders (önceki dersi geçin)';
     } else if (S.mode === 'test') {
       var best = u.results.filter(function (r) { return r.type === 'test'; }).reduce(function (a, r) { return Math.max(a, r.net); }, 0);
       st.textContent = best ? 'En iyi test: ' + best + ' net' : 'İlk hız testi';
-    } else if (S.mode === 'warmup') st.textContent = '5 dakika'; else st.textContent = S.lines.length + ' satır';
+    } else if (S.mode === 'tur') st.textContent = 'Bitince ders geçilir';
+    else if (S.mode === 'warmup') st.textContent = Math.round(S.limitSec / 60) + ' dakika'; else st.textContent = S.lines.length + ' satır';
   }
 
   function updateButtons() {
@@ -1127,11 +1255,22 @@
     setGauge(0);
     loadLesson(u.last[fam(u.layout)] || 1);
     focusInput();
+    reminder(Math.max(num(u.lastActive), u.results.length ? num(u.results[u.results.length - 1].t) : 0));
+  }
+  // Üç gün ve daha uzun aradan sonra, istenirse son derslerden 1 dakikalık hatırlatma
+  function reminder(last) {
+    var u = APP.user(), f = fam(u.layout), done = lessonNumbers(f).filter(function (n) { return n < 59 && n % 1 === 0 && u.progress[f + n] && u.progress[f + n].passed; });
+    if (!last || Date.now() - last < 3 * 864e5 || done.length < 3 || !APP.askReminder) return;
+    var n = done[done.length - 1], words = [];
+    done.slice(-3).forEach(function (i) { words = words.concat(shuffle(lesson(f, i).l.slice(3).join(' ').split(' ').filter(function (w) { return w.length > 1; })).slice(0, 30)); });
+    var refill = function () { var out = weakLines(f, n, 1), line = ''; shuffle(words).forEach(function (w) { if ((line + ' ' + w).length > 50) { out.push(line); line = w; } else line += (line ? ' ' : '') + w; }); return out; };
+    APP.askReminder(Math.floor((Date.now() - last) / 864e5), function () { loadExercise({ mode: 'warmup', title: 'Hatırlatma (1 dk): son öğrendikleriniz', lines: refill(), limitSec: 60, refill: refill }); focusInput(); });
   }
   APP.enterMain = enterMain;
 
   function bindMain() {
     $('#btn-start').addEventListener('click', function () { start(); });
+    $('#lesson-status').addEventListener('click', function (e) { if (e.target.id === 'tur-btn') { loadTur(S.fam + S.n); focusInput(); } });
     $('#btn-pause').addEventListener('click', function () { togglePause(); });
     $('#btn-resume').addEventListener('click', function () { resume(); });
     $('#btn-stop').addEventListener('click', function () { stopRun(false); });
@@ -1145,7 +1284,7 @@
         u.layout = r.value; u.layoutChosen = true; save();
         renderKeyboard($('#keyboard'), u.layout);
         $('#heat-legend').classList.add('hidden');
-        if (fam(u.layout) !== oldFam || !S || S.mode === 'lesson') loadLesson(u.last[fam(u.layout)] || 1);
+        if (fam(u.layout) !== oldFam || !S || S.mode === 'lesson' || S.mode === 'tur') loadLesson(u.last[fam(u.layout)] || 1);
         else renderAll();
         focusInput();
       });

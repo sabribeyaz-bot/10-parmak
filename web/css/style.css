@@ -90,6 +90,8 @@ input, select, textarea { font-family: inherit; font-size: 12px; user-select: te
 #day-info b { display: block; height: 100%; background: var(--ok); }
 .lesson-field .status { font-size: 11px; font-weight: 600; color: var(--fg2); margin-left: 8px; }
 .lesson-field .status.passed { color: var(--ok); }
+.tur-btn { border: 1px solid var(--acc); border-radius: 9px; background: var(--soft); color: var(--fg); font-size: 11px; font-weight: 600; padding: 0 8px; line-height: 17px; }
+.tur-btn:hover { background: var(--head); }
 
 /* ---------- yazma paneli ---------- */
 .typing-panel { position: absolute; left: 8px; top: 92px; width: 944px; height: 146px;
@@ -291,7 +293,7 @@ body.no-keyboard .keyboard { visibility: hidden; }
   background: var(--surf-modal);
   border: 1px solid var(--bd); box-shadow: 0 12px 32px rgba(10,18,35,.45); user-select: text; color: var(--fg); }
 .modal.wide { width: 760px; }
-.modal.at-open { position: absolute; left: 30px; top: 24px; width: 360px; max-height: 500px; }
+.modal.at-open { position: absolute; left: 30px; top: 24px; width: 490px; max-height: 500px; }
 .modal-head { position: relative; padding: 8px 30px 3px; }
 .modal.at-open .modal-head { padding-left: 6px; }
 .modal.at-open .modal-head h3 { text-align: left; font-size: 15px; }
@@ -329,9 +331,9 @@ legend { padding: 0 4px; font-size: 11px; color: var(--fg2); }
 .tab.active { background: var(--solid); box-shadow: inset 0 2px 0 var(--acc); font-weight: bold; position: relative; top: 1px; }
 
 /* ders seçme penceresi (orijinal düzen) */
-.open-dlg { display: grid; grid-template-columns: 140px 1fr; gap: 4px 10px; }
+.open-dlg { display: grid; grid-template-columns: 270px 1fr; gap: 4px 10px; }
 .open-levels .lv { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin: 9px 0; font-size: 12px; }
-.open-levels select { width: 46px; padding: 0 1px; font-size: 12px; }
+.open-levels select { width: 180px; padding: 0 1px; font-size: 12px; }
 .open-num { text-align: center; font-size: 12px; white-space: nowrap; }
 .open-num input { width: 42px; text-align: center; font-size: 14px; margin: 5px 0 6px; -moz-appearance: textfield; }
 .open-num input::-webkit-inner-spin-button { display: none; }
@@ -359,6 +361,8 @@ legend { padding: 0 4px; font-size: 11px; color: var(--fg2); }
 .verdict.half { background: rgba(250,220,120,.5); }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .chip { border: 1px solid var(--bd2); background: var(--soft); padding: 1px 6px; font-size: 11px; font-family: var(--mono); }
+.chip.iyi { border-color: var(--ok); }
+.chip.eksik { border-color: var(--acc); border-width: 2px; }
 
 /* istatistik */
 .stat-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }

@@ -338,11 +338,12 @@
     var sel = (s && s.mode === 'lesson' && s.fam === f) ? s.n : (u.last[f] || 1);
     var body = document.createElement('div');
     var lvRow = function (k, lbl) {
-      var L = APP.LEVELS[k], o = '';
-      for (var i = L.from; i <= L.to; i++) {
+      var o = '';
+      APP.lessonNumbers(f).forEach(function (i) {
+        if (APP.levelOf(i) !== k) return;
         var p = u.progress[f + i];
-        o += '<option value="' + i + '">' + i + (p && p.passed ? ' ✓' : '') + (APP.isUnlocked(u, f, i) ? '' : ' 🔒') + '</option>';
-      }
+        o += '<option value="' + i + '">' + esc(APP.lessonName(f, i)) + (p && p.passed ? ' ✓' : '') + (APP.isUnlocked(u, f, i) ? '' : ' 🔒') + '</option>';
+      });
       return '<div class="lv">' + lbl + ' <select data-lv="' + k + '">' + o + '</select></div>';
     };
     body.innerHTML = '<div class="open-dlg">' +
@@ -355,8 +356,8 @@
       '<div class="open-more"><button class="link" id="ln-custom">Serbest metin…</button><button class="link" id="ln-ek">📚 Ek Dersler & Sağlık</button><button class="link" id="ln-drill">🧠 Akıllı Parmak Analizi</button></div>' +
       '</div>';
     function select(n) {
-      n = Math.max(1, Math.min(99, n | 0)); sel = n;
-      var inp = $('#ln-num', body); if (+inp.value !== n) inp.value = n;
+      if (!APP.lesson(f, n)) n = Math.max(1, Math.min(99, n | 0)); sel = n;
+      var inp = $('#ln-num', body); if (+inp.value !== Math.floor(n)) inp.value = Math.floor(n);
       var lv = APP.levelOf(n);
       $$('select[data-lv]', body).forEach(function (sl) {
         var on = sl.getAttribute('data-lv') === lv;
@@ -364,13 +365,14 @@
       });
       var l = APP.lesson(f, n), p = u.progress[f + n], st = $('#ln-status', body);
       st.className = 'open-status';
-      if (!APP.isUnlocked(u, f, n)) { st.classList.add('locked'); st.textContent = (l ? l.t : '') + ' — 🔒 kilitli: önce ' + (n - 1) + '. dersi geçin'; }
+      if (!APP.isUnlocked(u, f, n)) { st.classList.add('locked'); st.textContent = (l ? l.t : '') + ' — 🔒 kilitli: önce ' + (Math.ceil(n) - 1) + '. dersi geçin'; }
       else if (p && p.passed) { st.classList.add('passed'); st.textContent = (l ? l.t : '') + ' — ✓ geçildi, en iyi ' + p.bestNet + ' net'; }
-      else st.textContent = (l ? l.t : '') + (p ? ' — ' + p.tries + ' deneme' : '') + ' — hedef: %' + APP.db().settings.passAcc + ', ' + APP.targetNet(n) + ' net';
-      $('#ln-prev-box', body).textContent = l ? l.l.slice(0, 3).join('\n') : '';
+      else if (p && p.tur) st.textContent = (l ? l.t : '') + ' — geçmek için ek tur kaldı: ' + p.tur.c.split('').join(' ');
+      else st.textContent = (l ? l.t : '') + (p ? ' — ' + p.tries + ' deneme' : '') + ' — hedef: %' + APP.targetAcc(n) + ', ' + APP.targetNet(n) + ' net';
+      $('#ln-prev-box', body).textContent = l ? APP.lessonLines(f, n).slice(0, 3).join('\n') : '';
     }
     function go() {
-      if (!APP.isUnlocked(u, f, sel)) { APP.toast('Bu ders kilitli. Önce ' + (sel - 1) + '. dersi geçin.', 3000); return; }
+      if (!APP.isUnlocked(u, f, sel)) { APP.toast('Bu ders kilitli. Önce ' + (Math.ceil(sel) - 1) + '. dersi geçin.', 3000); return; }
       closeModal(); APP.loadLesson(sel, f);
     }
     modal({
@@ -380,8 +382,8 @@
         $$('select[data-lv]', body).forEach(function (sl) { sl.addEventListener('change', function () { select(+sl.value); }); });
         $('#ln-num', body).addEventListener('input', function (e) { var v = parseInt(e.target.value, 10); if (v >= 1 && v <= 99) select(v); });
         $('#ln-num', body).addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); go(); } });
-        $('#ln-prev', body).addEventListener('click', function () { select(sel - 1); });
-        $('#ln-next', body).addEventListener('click', function () { select(sel + 1); });
+        $('#ln-prev', body).addEventListener('click', function () { select(APP.stepLesson(f, sel, -1) || sel); });
+        $('#ln-next', body).addEventListener('click', function () { select(APP.stepLesson(f, sel, 1) || sel); });
         $('#ln-ok', body).addEventListener('click', go);
         $('#ln-cancel', body).addEventListener('click', function () { closeModal(); });
         $('#ln-custom', body).addEventListener('click', function () { closeModal(); customDialog(); });
@@ -393,6 +395,10 @@
   }
 
   // ------------------------------------------------------------------ rapor
+  APP.askReminder = function (days, go) {
+    modal({ title: 'Yeniden hoş geldiniz', body: '<p>' + days + ' gündür çalışmadınız. Devam etmeden önce son öğrendiğiniz harf ve işaretleri 1 dakikada hatırlamak ister misiniz?</p>',
+      buttons: [{ label: 'Geç' }, { label: '▶ 1 dakika hatırla', cls: 'primary', onClick: function () { setTimeout(go, 0); } }] });
+  };
   APP.showReport = function (r) {
     var u = APP.user();
     var fa = (u && APP.fingerAnalysis) ? APP.fingerAnalysis(u) : { weakFingers: [], weakKeys: [], confusedPairs: [] };
@@ -403,27 +409,30 @@
     fa.weakKeys.forEach(function (x) { if (focusKeys.length < 6 && focusKeys.indexOf(x.ch) < 0) focusKeys.push(x.ch); });
     if (!focusKeys.length && u) weakKeys(u, 6).forEach(function (k) { if (focusKeys.indexOf(k) < 0) focusKeys.push(k); });
 
-    var verdict;
-    if (r.type === 'lesson') {
-      if (r.passed) verdict = '<div class="verdict ok">✓ Tebrikler, dersi geçtiniz!' + (r.key && APP.lesson(r.key[0], +r.key.slice(1) + 1) ? ' Sonraki ders açıldı.' : '') + '</div>';
+    var verdict, harf = r.harf || [], eksik = harf.filter(function (h) { return !h.ok; }).map(function (h) { return h.c; });
+    var turVar = eksik.length && u && r.key && u.progress[r.key] && u.progress[r.key].tur;
+    if (r.type === 'tur') {
+      verdict = r.passed ? '<div class="verdict ok">✓ Tebrikler, ' + esc(harf.map(function (h) { return h.c; }).join(' ')) + ' oturdu ve dersi geçtiniz!</div>'
+        : !r.complete ? '<div class="verdict half">Ek tur yarıda bırakıldı.</div>' : '<div class="verdict half">Az kaldı: <b>' + esc(eksik.join(' ')) + '</b> için bir tur daha yapın.</div>';
+    } else if (r.type === 'lesson') {
+      if (r.passed) verdict = '<div class="verdict ok">✓ Tebrikler, dersi geçtiniz!' + (r.key && APP.stepLesson(r.key[0], +r.key.slice(1), 1) ? ' Sonraki ders açıldı.' : '') + '</div>';
       else if (!r.complete) verdict = '<div class="verdict half">Ders yarıda bırakıldı. Geçmek için dersi sonuna kadar tamamlayın.</div>';
       else {
         var why = [];
-        if (r.acc < APP.db().settings.passAcc) why.push('doğruluk %' + APP.db().settings.passAcc + '’in altında');
+        var acc = r.key ? APP.targetAcc(+r.key.slice(1)) : APP.db().settings.passAcc;
+        if (r.acc < acc) why.push('doğruluk %' + acc + '’in altında');
         if (r.net < r.target) why.push('net hız ' + r.target + '’in altında');
-        verdict = '<div class="verdict no">Baraj geçilemedi (' + why.join(', ') + '). Tekrar deneyin.</div>';
+        if (why.length) verdict = '<div class="verdict no">Baraj geçilemedi (' + why.join(', ') + '). Tekrar deneyin.</div>';
+        else verdict = '<div class="verdict half">Dersin tamamı iyi, ama şu ' + (eksik.length > 1 ? 'tuşlar' : 'tuş') + ' henüz oturmadı: <b>' + esc(eksik.join(' ')) + '</b>. Dersi baştan yazmayın, kısa ek turu geçince ders de geçilir.</div>';
       }
     } else verdict = '<div class="verdict ok">' + (r.type === 'test' ? 'Hız testi tamamlandı.' : r.type === 'warmup' ? 'Isınma tamamlandı.' : 'Çalışma tamamlandı.') + '</div>';
     var topKeys = Object.keys(r.errKeys || {}).sort(function (a, b) { return r.errKeys[b] - r.errKeys[a]; }).slice(0, 8);
     var keyHtml = topKeys.length ? '<p style="margin:10px 0 4px">En çok hata yapılan tuşlar:</p><div class="chips">' + topKeys.map(function (k) { return '<span class="chip">' + esc(k === ' ' ? '␣ boşluk' : k === '\n' ? '↵ Enter' : k) + ' × ' + r.errKeys[k] + '</span>'; }).join('') + '</div>' : '';
-    var nLesson = (r.type === 'lesson' && r.key) ? +r.key.slice(1) : 0;
-    var isCheckpoint = (r.type === 'lesson' && r.passed && nLesson >= 3 && nLesson % 3 === 0);
+    var harfHtml = harf.length ? '<p style="margin:10px 0 4px">Bu derste öğrenilen:</p><div class="chips">' + harf.map(function (h) {
+      return '<span class="chip ' + (h.ok ? 'iyi' : 'eksik') + '"><b>' + esc(h.c) + '</b> ' + (h.ok ? '✓' : '✗') + ' %' + h.acc + (h.kpm ? ', ' + h.kpm + ' vuruş/dk' : '') + (h.few ? ', az yazıldı' : h.slow ? ', diğer harflerden yavaş' : '') + '</span>';
+    }).join('') + '</div>' : '';
     var aiHtml = '';
-    if (isCheckpoint) {
-      aiHtml = '<fieldset style="margin-top:8px;border-color:#10b981"><legend>🎯 3 Derslik Akıllı Pekiştirme (Ders ' + (nLesson - 2) + '–' + nLesson + ')</legend>' +
-        '<p style="margin:3px 0">Tebrikler! 3 dersi tamamladınız. Son 3 derste öğrendiğiniz harfler' + (focusKeys.length ? (' ve zayıf tuşlarınız (<b>' + focusKeys.map(function (k) { return esc(k); }).join(' · ') + '</b>)') : '') + ' için özel pekiştirme dersi hazır.</p>' +
-        '<p style="margin:3px 0;color:var(--fg2);font-size:11px">İsterseniz önce bu pekiştirme dersini yapabilir veya doğrudan sonraki derse geçebilirsiniz.</p></fieldset>';
-    } else if (focusKeys.length) {
+    if (focusKeys.length) {
       var wfTxt = fa.weakFingers.length ? ' (Zayıf parmak: <b>' + fa.weakFingers.slice(0, 2).map(function (x) { return esc(x.name); }).join(', ') + '</b>)' : '';
       aiHtml = '<fieldset style="margin-top:8px"><legend>🧠 Yapay Zeka Zayıf Tuş Analizi</legend>' +
         '<p style="margin:3px 0">Odaklanılması önerilen tuşlar: <b>' + focusKeys.map(function (k) { return esc(k); }).join(' · ') + '</b>' + wfTxt + '</p>' +
@@ -433,16 +442,15 @@
     var html = '<p class="report-title">' + esc(r.title) + '</p>' +
       row('Doğruluk oranı:', r.acc, 100, '%' + r.acc) + row('Brüt hız:', r.gross, 500, r.gross + '/500') + row('Net hız:', r.net, 500, r.net + '/500') + '<p class="report-title">Net hızınız dakikada yaklaşık <b>' + APP.wpm(r.net) + ' kelime</b></p>' +
       '<div class="report-index"><span>Başarı indeksi:</span><div class="index-box">' + r.index + '</div><small>Süre ' + APP.fmtTime(r.sec) + '<br>' + r.errors + ' hata / ' + r.keystrokes + ' vuruş</small></div>' +
-      verdict + keyHtml + aiHtml;
+      verdict + harfHtml + keyHtml + aiHtml;
     var btns = [{ label: '🖨 Yazdır', onClick: function () { window.print(); return false; } }, { label: '↻ Tekrar', onClick: function () { setTimeout(function () { APP.loadExercise(Object.assign({}, lastCfg())); }, 0); } }];
-    if (isCheckpoint) {
-      btns.push({ label: '🎯 3 Ders Pekiştirme', cls: 'primary', onClick: function () { setTimeout(function () { startThreeLessonReview(r.key[0], nLesson, focusKeys); }, 0); } });
-    } else if (focusKeys.length) {
-      btns.push({ label: '🧠 Zayıf tuşları geliştir', cls: (r.type === 'lesson' && r.passed) ? '' : 'primary', onClick: function () { setTimeout(function () { startDrill(focusKeys); }, 0); } });
+    if (turVar) btns.push({ label: '✎ Ek tur: ' + eksik.join(' ') + (eksik.length > 3 ? ' (2 dk)' : ' (1 dk)'), cls: 'primary', onClick: function () { setTimeout(function () { APP.loadTur(r.key); APP.toast('Başlamak için Enter tuşuna basın.'); }, 0); } });
+    if (focusKeys.length) {
+      btns.push({ label: '🧠 Zayıf tuşları geliştir', cls: r.passed || turVar ? '' : 'primary', onClick: function () { setTimeout(function () { startDrill(focusKeys); }, 0); } });
     }
-    if (r.type === 'lesson' && r.passed) {
-      var nf = r.key[0], nn = +r.key.slice(1) + 1;
-      if (nn <= 99) btns.push({ label: '▶ Sonraki derse geç', cls: isCheckpoint ? '' : 'primary', onClick: function () { setTimeout(function () { APP.loadLesson(nn, nf); }, 0); } });
+    if (r.passed && r.key) {
+      var nf = r.key[0], nn = APP.stepLesson(nf, +r.key.slice(1), 1);
+      if (nn) btns.push({ label: nn % 1 ? '▶ Sıradaki: ' + APP.lessonName(nf, nn).replace(/ \(.*|:.*/, '') : '▶ Sonraki derse geç', cls: 'primary', onClick: function () { setTimeout(function () { APP.loadLesson(nn, nf); }, 0); } });
       else btns.push({ label: '✓ Tamam', cls: 'primary' });
     } else if (!focusKeys.length) btns.push({ label: '✓ Tamam', cls: 'primary' });
     else btns.push({ label: 'Kapat' });
@@ -452,7 +460,7 @@
     });
     function lastCfg() {
       var s = APP.session();
-      return { mode: s.mode, title: s.title, fam: s.fam, n: s.n, textId: s.textId, lines: s.origLines || s.lines, limitSec: s.limitSec, refill: s.refill };
+      return { mode: s.mode, title: s.title, fam: s.fam, n: s.n, textId: s.textId, lines: s.origLines || s.lines, limitSec: s.limitSec, refill: s.refill, tur: s.tur };
     }
   };
 
@@ -549,72 +557,13 @@
     return Object.keys(u.keyStats).filter(function (k) { var s = u.keyStats[k]; return k !== '\n' && k !== ' ' && s.hit >= 5 && s.err > 0; })
       .sort(function (a, b) { var A = u.keyStats[a], B = u.keyStats[b]; return B.err / B.hit - A.err / A.hit; }).slice(0, n || 5);
   }
-  function startThreeLessonReview(f, endN, priorityKeys) {
-    var u = APP.user();
-    var fa = APP.fingerAnalysis ? APP.fingerAnalysis(u) : { weakFingers: [], weakKeys: [], confusedPairs: [] };
-    var known = {}, recentChars = {}, recentTokens = [];
-    for (var i = 1; i <= endN; i++) {
-      var ls = APP.lesson(f, i);
-      if (!ls) continue;
-      ls.l.forEach(function (line) {
-        for (var j = 0; j < line.length; j++) {
-          var ch = line[j];
-          if (ch !== ' ') known[ch] = 1;
-          if (i >= endN - 2 && ch !== ' ') recentChars[ch] = (recentChars[ch] || 0) + 1;
-        }
-        if (i >= endN - 2) {
-          line.split(/\s+/).forEach(function (tok) { if (tok) recentTokens.push(tok); });
-        }
-      });
-    }
-    var weak = [];
-    (priorityKeys || []).forEach(function (k) { if (k && k !== ' ' && k !== '\n' && weak.length < 5 && weak.indexOf(k) < 0) weak.push(k); });
-    fa.weakKeys.forEach(function (x) { if (weak.length < 5 && weak.indexOf(x.ch) < 0) weak.push(x.ch); });
-    var coreChars = Object.keys(recentChars).sort(function (a, b) { return recentChars[b] - recentChars[a]; }).slice(0, 6);
-    var focus = weak.concat(coreChars).filter(function (v, idx, arr) { return arr.indexOf(v) === idx; }).slice(0, 6);
-    var lines = [];
-    // Aşama 1: Son 3 dersin ana harfleri + zayıf tuş kombinasyonları
-    for (var r = 0; r < 3; r++) {
-      var base = coreChars[(r * 2) % Math.max(1, coreChars.length)] || 'a';
-      lines.push(focus.slice(0, 4).map(function (c) { return c + c + ' ' + base + c + base + c; }).join(' '));
-    }
-    // Aşama 2: Son 3 dersten gelen hece/kelime parçaları (zayıf tuş içerenler öncelikli)
-    var tokScored = recentTokens.filter(function (v, idx, arr) { return arr.indexOf(v) === idx; }).map(function (tok) {
-      var tl = tok.toLocaleLowerCase('tr'), sc = 1;
-      weak.forEach(function (c, idx) { if (tl.indexOf(c.toLocaleLowerCase('tr')) >= 0) sc += (6 - idx); });
-      return { t: tok, sc: sc };
-    }).sort(function (a, b) { return b.sc - a.sc; }).slice(0, 48).map(function (x) { return x.t; });
-    lines = lines.concat(wrapText(shuffled(tokScored).join(' '), 54).slice(0, 4));
-    // Aşama 3: Yalnızca 1..endN aralığında öğrenilmiş harflerden oluşan kelimeler (zayıf tuş ağırlıklı)
-    var words = {};
-    Object.keys(window.DERSLER).forEach(function (k) {
-      window.DERSLER[k].l.forEach(function (line) {
-        line.split(/\s+/).forEach(function (w) {
-          w = w.replace(/^[^\wçğıöşüÇĞİÖŞÜ]+|[^\wçğıöşüÇĞİÖŞÜ]+$/g, '');
-          if (w.length < 2) return;
-          for (var c = 0; c < w.length; c++) if (!known[w[c]]) return;
-          words[w] = 1;
-        });
-      });
-    });
-    var wPool = Object.keys(words).map(function (w) {
-      var wl = w.toLocaleLowerCase('tr'), sc = 1;
-      weak.forEach(function (c, idx) { if (wl.indexOf(c.toLocaleLowerCase('tr')) >= 0) sc += (6 - idx); });
-      return { w: w, sc: sc };
-    }).sort(function (a, b) { return b.sc - a.sc; }).slice(0, 60).map(function (x) { return x.w; });
-    if (wPool.length >= 6) lines = lines.concat(wrapText(shuffled(wPool).join(' '), 54).slice(0, 3));
-
-    var wLabel = weak.length ? (' · Zayıf: ' + weak.join(' ')) : '';
-    APP.loadExercise({ mode: 'drill', title: '🎯 ' + (endN - 2) + '–' + endN + '. Ders Pekiştirme' + wLabel, lines: lines });
-  }
-
   function startDrill(priorityKeys) {
     var u = APP.user(), f = APP.fam(u.layout);
     var fa = APP.fingerAnalysis ? APP.fingerAnalysis(u) : { weakFingers: [], weakKeys: [], confusedPairs: [] };
     var weakF = fa.weakFingers.slice(0, 3);
 
     // Kullanıcının ulaştığı en yüksek derse kadar öğrendiği tuş havuzunu çıkar
-    var maxN = u.last[f] || 1;
+    var maxN = Math.floor(u.last[f] || 1);
     Object.keys(u.progress || {}).forEach(function (k) {
       if (k[0] === f) maxN = Math.max(maxN, +k.slice(1) || 1);
     });
@@ -745,12 +694,12 @@
     return { totalSec: totalSec + playSec, playSec: playSec, count: R.length, lessonCount: lessons.length, bestL: bestL, bestT: bestT, avgNet: avgNet, avgAcc: avgAcc, pf: pf, pq: pq, last: R.length ? R[R.length - 1].t : null };
   }
   APP.summary = summary;
-  var TYPE_NAMES = { lesson: 'Ders', test: 'Hız testi', warmup: 'Isınma', custom: 'Serbest metin', drill: 'Zayıf tuş' };
+  var TYPE_NAMES = { lesson: 'Ders', tur: 'Ek tur', test: 'Hız testi', warmup: 'Isınma', custom: 'Serbest metin', drill: 'Zayıf tuş' };
   function resultsCSV(users) {
     var rows = [['Kullanıcı', 'Tarih', 'Tür', 'Ders / Metin', 'Klavye', 'Süre (sn)', 'Vuruş', 'Hata', 'Brüt hız', 'Net hız', 'Doğruluk %', 'Başarı indeksi', 'Tamamlandı', 'Geçti']];
     users.forEach(function (u) {
       u.results.forEach(function (r) {
-        rows.push([u.name, APP.fmtDate(r.t), TYPE_NAMES[r.type] || r.type, r.title, (r.layout || '').toUpperCase(), r.sec, r.keystrokes, r.errors, r.gross, r.net, String(r.acc).replace('.', ','), r.index, r.complete ? 'Evet' : 'Hayır', r.passed ? 'Evet' : (r.type === 'lesson' ? 'Hayır' : '-')]);
+        rows.push([u.name, APP.fmtDate(r.t), TYPE_NAMES[r.type] || r.type, r.title, (r.layout || '').toUpperCase(), r.sec, r.keystrokes, r.errors, r.gross, r.net, String(r.acc).replace('.', ','), r.index, r.complete ? 'Evet' : 'Hayır', r.passed ? 'Evet' : (r.type === 'lesson' || r.type === 'tur' ? 'Hayır' : '-')]);
       });
     });
     return '\uFEFF' + rows.map(function (r) { return r.map(function (c) { c = String(c == null ? '' : c); return /[;"\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(';'); }).join('\r\n');
@@ -833,7 +782,7 @@
       return '<div class="scroll"><table class="tbl"><tr>' + th('t', 'Tarih') + th('type', 'Tür') + th('title', 'Ders / metin') + th('sec', 'Süre') + th('gross', 'Brüt') + th('net', 'Net') + th('acc', 'Doğruluk') + th('errors', 'Hata') + th('index', 'İndeks') + th('passed', 'Sonuç') + '</tr>' +
         (R.length ? R.map(function (r) {
           return '<tr><td>' + APP.fmtDate(r.t) + '</td><td>' + (TYPE_NAMES[r.type] || r.type) + '</td><td>' + esc(r.title) + '</td><td>' + APP.fmtTime(r.sec) + '</td><td>' + r.gross + '</td><td><b>' + r.net + '</b></td><td>%' + r.acc + '</td><td>' + r.errors + '</td><td>' + r.index + '</td><td>' +
-            (r.type !== 'lesson' ? '—' : r.passed ? '✓ Geçti' : r.complete ? '✗ Kaldı' : 'Yarım') + '</td></tr>';
+            (r.type !== 'lesson' && r.type !== 'tur' ? '—' : r.passed ? '✓ Geçti' : r.complete ? '✗ Kaldı' : 'Yarım') + '</td></tr>';
         }).join('') : '<tr><td colspan="10">Henüz sonuç yok.</td></tr>') + '</table></div>';
     }
     function heat() {
@@ -935,23 +884,25 @@
       '<div class="form-row"><label>Ses seviyesi: <span id="pf-volv">' + (p.volume == null ? 100 : p.volume) + '</span></label><input type="range" id="pf-vol" min="0" max="200" value="' + (p.volume == null ? 100 : p.volume) + '" style="width:100%"></div>' +
       '<p><button class="btn small" id="pf-test">🔊 Sesi dene</button></p></fieldset></div>' +
       '<fieldset><legend>Çalışma</legend>' + chk('pf-cd', 'Başlamadan önce 3-2-1 geri sayım', p.countdown) +
+      '<div class="form-row"><label>Ders uzunluğu</label>' + sel('pf-boy', [['kisa', 'Kısa (acemi derslerinde 1-2 dakika)'], ['normal', 'Normal (3-5 dakika, önerilen)'], ['uzun', 'Uzun (5-8 dakika)']], p.dersBoyu) + '</div>' +
       '<div class="form-row"><label>Günlük çalışma hedefi</label>' + sel('pf-goal', [[0, 'Hedef yok'], [5, '5 dakika'], [10, '10 dakika'], [15, '15 dakika'], [20, '20 dakika'], [30, '30 dakika'], [45, '45 dakika'], [60, '1 saat']], p.goalMin) + '</div>' +
       '<p style="margin:6px 0">Hataları göstermek için şu sembolü kullan:</p><div class="sym-list">' + SYMBOLS.map(function (s) { return '<label>' + s + '<input type="radio" name="pf-sym" value="' + s + '"' + (s === p.symbol ? ' checked' : '') + '></label>'; }).join('') + '</div></fieldset>' +
       '<fieldset><legend>Şifrem</legend><p style="margin:4px 0">' + (u.pin ? 'Hesabınız şifreli 🔒' : 'Hesabınızda şifre yok.') + '</p><button class="btn small" id="pf-pin">' + (u.pin ? 'Şifreyi değiştir / kaldır' : 'Şifre koy') + '</button> <button class="btn small" id="pf-export">⬇ Verilerimi dışa aktar (öğretmene gönder)</button></fieldset>' +
       '<fieldset><legend>Program ayarları (tüm kullanıcılar)' + (st.teacherPin ? ' 🔒 öğretmen şifresi gerekir' : '') + '</legend>' +
       chk('pf-fsstart', 'Programı tam ekran olarak başlat', st.fullscreenStart) + chk('pf-lock', 'Ders kilidi (bir ders geçilmeden sonraki açılmaz)', st.lessonLock) +
-      '<div class="form-grid"><div class="form-row"><label>Geçme barajı: doğruluk %</label><input type="number" id="pf-acc" min="50" max="100" value="' + st.passAcc + '"></div>' +
+      '<div class="form-grid"><div class="form-row"><label>Doğruluk barajı % (Acemi / Orta ve İleri)</label><div style="display:flex;gap:6px"><input type="number" id="pf-acc0" min="50" max="100" value="' + st.passAccAcemi + '" style="width:50%"><input type="number" id="pf-acc" min="50" max="100" value="' + st.passAcc + '" style="width:50%"></div></div>' +
       '<div class="form-row"><label>Net hız barajı (Acemi / Orta / İleri)</label><div style="display:flex;gap:6px"><input type="number" id="pf-n1" min="10" max="500" value="' + st.passNet.acemi + '" style="width:33%"><input type="number" id="pf-n2" min="10" max="500" value="' + st.passNet.orta + '" style="width:33%"><input type="number" id="pf-n3" min="10" max="500" value="' + st.passNet.ileri + '" style="width:33%"></div></div></div></fieldset>';
     function applyAll() {
       var kc = $('#pf-kbc').value, th = $('#pf-theme').value; if (th !== APP.tema(p.theme).id && kc === (p.kbColor || 'tema')) kc = 'tema'; // yeni tema kendi klavyesiyle gelir
       p.theme = th; p.kbColor = kc; p.fontFamily = $('#pf-ff').value; p.fontSize = $('#pf-fs').value; p.hands = $('#pf-hands').checked; p.keyboard = $('#pf-kb').checked;
       p.keySound = $('#pf-ks').checked; p.errSound = $('#pf-es').checked; p.doneSound = $('#pf-ds').checked; p.applause = $('#pf-ap').checked; p.soundProfile = $('#pf-sp').value; p.volume = +$('#pf-vol').value; p.countdown = $('#pf-cd').checked; p.nextLine = $('#pf-next').checked; p.oneLine = !!$('#pf-one').value; p.fingerColors = $('#pf-fc').checked; $('#opt-one').checked = p.oneLine; p.goalMin = +$('#pf-goal').value;
+      var boy = $('#pf-boy').value, boyDegisti = boy !== p.dersBoyu; p.dersBoyu = boy;
       var sym = $('input[name=pf-sym]:checked'); if (sym) p.symbol = sym.value;
-      var newSt = { fullscreenStart: $('#pf-fsstart').checked, lessonLock: $('#pf-lock').checked, passAcc: clamp(+$('#pf-acc').value, 50, 100, 90),
+      var newSt = { fullscreenStart: $('#pf-fsstart').checked, lessonLock: $('#pf-lock').checked, passAcc: clamp(+$('#pf-acc').value, 50, 100, 90), passAccAcemi: clamp(+$('#pf-acc0').value, 50, 100, 95),
         passNet: { acemi: clamp(+$('#pf-n1').value, 10, 500, 60), orta: clamp(+$('#pf-n2').value, 10, 500, 100), ileri: clamp(+$('#pf-n3').value, 10, 500, 120) } };
-      var changed = newSt.fullscreenStart !== st.fullscreenStart || newSt.lessonLock !== st.lessonLock || newSt.passAcc !== st.passAcc ||
+      var changed = newSt.fullscreenStart !== st.fullscreenStart || newSt.lessonLock !== st.lessonLock || newSt.passAcc !== st.passAcc || newSt.passAccAcemi !== st.passAccAcemi ||
         newSt.passNet.acemi !== st.passNet.acemi || newSt.passNet.orta !== st.passNet.orta || newSt.passNet.ileri !== st.passNet.ileri;
-      var commit = function () { APP.save(); APP.applyPrefs(u); APP.renderAll(); APP.updateButtons(); APP.toast('Tercihler kaydedildi.'); };
+      var commit = function () { APP.save(); APP.applyPrefs(u); APP.renderAll(); APP.updateButtons(); APP.toast('Tercihler kaydedildi.'); var s = APP.session(); if (boyDegisti && s && s.mode === 'lesson' && (s.state === 'idle' || s.state === 'done')) APP.loadLesson(s.n, s.fam); };
       if (changed && st.teacherPin) {
         setTimeout(function () {
           pinBox('Öğretmen şifresi', 'Program ayarlarını değiştirmek için öğretmen şifresini girin.', function (v) { return pinHash('ogretmen', v) === st.teacherPin; }).then(function (ok) {
@@ -1001,10 +952,10 @@
       '<h4>Renkler</h4><p>Örnek satırda doğru yazılan harfler yeşil, yanlışlar kırmızı zeminli görünür; sıradaki harf mavi çerçevelidir. ↵ işareti Enter’a basmanız gerektiğini gösterir.</p>' +
       '<h4>Seçenekler</h4><ul><li><b>Yazdığımı maskele:</b> yazdıklarınız * olarak görünür, ekrana bakmadan yazmayı öğretir.</li><li><b>Geri almayı yasakla:</b> Backspace çalışmaz.</li><li><b>Hataları engelle:</b> yanlış tuş yazılmaz, doğrusunu basana kadar beklenir.</li><li><b>Hataları göster:</b> yanlış harflerin yerinde Tercihler’de seçtiğiniz sembol görünür.</li></ul>' +
       '<h4>Hız ve puanlar</h4><ul><li><b>Brüt hız:</b> dakikada yazılan karakter (Enter dahil).</li><li><b>Net hız:</b> dakikada doğru yazılan karakter.</li><li><b>Kelime/dk:</b> net hızın beşte biri (beş vuruş bir kelime sayılır).</li><li><b>Doğruluk:</b> hatasız vuruşların tüm vuruşlara oranı.</li><li><b>Başarı indeksi (0–100):</b> doğruluk × (net hız ÷ hedef hız); hedefe ulaşınca doğruluk oranına eşit olur.</li><li>Gösterge, ilk 3 saniyeden sonra ortalama net hızı gösterir; 10 saniyeden sonra altında son 10 saniyenin anlık hızı yazar.</li></ul>' +
-      '<h4>Ders geçme</h4><p>Bir dersi geçmek için dersi sonuna kadar yazıp doğruluk ve net hız barajını aşmalısınız (varsayılan %90 doğruluk; Acemi 60, Orta 100, İleri 120 net kar/dk). Ders kilidi açıksa bir ders geçilmeden sonrakine geçilemez. Baraj ve kilit Tercihler’den değiştirilebilir.</p>' +
+      '<h4>Ders geçme</h4><p>Bir dersi geçmek için dersi sonuna kadar yazıp doğruluk ve net hız barajını aşmalısınız (varsayılan doğruluk acemide %95, orta ve ileride %90; hız  Acemi 60, Orta 100, İleri 120 net kar/dk). Ders kilidi açıksa bir ders geçilmeden sonrakine geçilemez. Baraj ve kilit Tercihler’den değiştirilebilir.</p><p><b>Yeni harf:</b> ders ayrıca öğrettiği harfi ya da işareti de denetler. Onu en az %95 doğru ve diğer harflere yakın hızda yazmalısınız. Yalnız o eksikse dersi baştan yazmazsınız; 1 dakikalık ek turu geçmeniz yeter. Her 3 derste bir tekrar dersi gelir; yarısı son üç dersten, yarısı daha eskilerden ve zayıf tuşlarınızdandır. Üç gün ya da daha uzun ara verirseniz açılışta isteğe bağlı 1 dakikalık hatırlatma çıkar. Tekrar, karma ve ek dersler sonraki dersi kilitlemez. Derslerin Kısa, Normal ya da Uzun olması Tercihler’den seçilir.</p>' +
       '<h4>Kısayollar</h4><ul><li><b>Enter:</b> başlat / sonraki satır</li><li><b>Esc:</b> duraklat / devam et (pencereden çıkınca otomatik duraklar)</li><li><b>Yapıştırma</b> yazma alanında kapalıdır.</li></ul>' +
       '<h4>Diğer bölümler</h4><ul><li><b>Piyano, çalışma modu:</b> şarkıyı %50’ye kadar yavaşlatın, bir bölümü seçip tekrar tekrar çalın. En çok zorlandığınız bölüm işaretlenir.</li><li><b>Ağda piyano:</b> aynı ağdaki arkadaşınızla düello yapın ya da biriniz ezgiyi, diğeriniz eşliği çalın.</li><li><b>Hız testi:</b> 1, 3 veya 5 dakikalık süreli test.</li><li><b>Serbest metin:</b> kendi metninizi yazarak çalışın; zayıf tuşlarınıza özel alıştırma oluşturun.</li><li><b>İstatistikler:</b> özet, gelişim grafiği, geçmiş tablosu, hata ısı haritası; Excel (CSV) ve yazdırma.</li><li><b>Oyunlar:</b> on üç oyun ve Karışık oyun. Seviyeler derslerle aynıdır: 1–58 acemi, 59–80 orta, 81–99 ileri; seçtiğiniz seviyenin kelimeleri, büyük harfleri, noktalama işaretleri ve rakamları gelir. Tempo ölçülen yazma hızınıza göre ayarlanır, Kolay, Normal ya da Zor seçebilirsiniz. Zombi ve uzay savunmasında kelimeleri yazıp gelenleri durdurur, Acil servis’te hastanın tanı ya da tedavi terimini yazar, Film repliği’nde eksik harfleri bulur, Dedektif’te ipuçlarından suçluyu seçersiniz. Akvaryumunuz yazdıkça büyür ve saklanır. Duvar yık oyununda kelimeleri yazarak duvarınızı bilgisayardan önce yıkarsınız. Her oyunda 99 seviye vardır: acemi 1-58, orta 59-80, ileri 81-99. Her seviye aynı numaralı dersin harf ve kelimelerini kullanır, seviye yükseldikçe oyun hızlanır. İstediğiniz seviyeyi seçebilirsiniz. Esc duraklatır, Backspace seçili kelimeyi bırakır.</li><li><b>Piyano:</b> seçtiğiniz şarkı her zaman kendi ritminde çalar. Hedef hızda yazdığınız sürece müzik kesilmez, yavaşlarsanız sizi bekler. Metin bulunduğunuz dersten gelir. “Nota tuşları” seçeneğinde klavye gerçek piyano gibi çalışır; “Serbest çal” ile dilediğinizi çalarsınız. “Kendi şarkını ekle” ile bilgisayarınızdaki bir MIDI dosyasını (.mid) listeye katarsınız; şarkı yalnızca bu bilgisayarda kalır ve yedeklere girmez.</li><li><b>Tıp terimleri:</b> Oyunlar sayfasının altındaki “Kelimeler” seçeneğiyle bütün oyunlar tıp terimleriyle oynanır.</li><li><b>Günlük görev:</b> her gün zayıf tuşlarınıza göre beş dakikalık karışık tur. Üst üste oynadığınız günler serinizi uzatır.</li><li><b>Turnuva:</b> ağdaki 2-4 kişi beş oyunu arka arkaya oynar. Her oyunda birinci 10, ikinci 6, üçüncü 4, dördüncü 2 puan alır; toplamı en yüksek olan şampiyondur.</li><li><b>Ağda oyna:</b> aynı ağdaki 2-4 bilgisayar araba yarışı, duvar yık, düşen kelimeler, balon patlat ya da acil servis oynar; zombi savunmasında ise barikatı birlikte korur. Düşen kelimelerde ve balonlarda herkes aynı şeyleri görür, önce yazan puanı alır. Bir kişi “Yarış kur” der, diğerleri listeden katılır. İlk seferde Windows’un izin sorusuna Evet deyin.</li><li><b>Öğretmen:</b> kullanıcı ekranındaki 🎓 düğmesi; tüm öğrencilerin özetini gösterir, öğrenci dosyalarını içe aktarır.</li><li><b>Yedek:</b> tüm verileri dosyaya kaydedin ya da geri yükleyin. Veriler yalnızca bu bilgisayardaki tarayıcıda saklanır; düzenli yedek almanızı öneririz.</li></ul>' +
-      '<h4>Hakkında</h4><p>10 Parmak, Türkçe F ve Q klavye için on parmak yazma çalışma programıdır. 198 ders içerir: 194 ders eski HotKey programının ders dosyalarından aktarılmış, eksik olan 4 ders (F 19, Q 46, Orta 75) yeniden yazılmıştır. İnternet bağlantısı gerektirmez.</p></div>';
+      '<h4>Hakkında</h4><p>10 Parmak, Türkçe F ve Q klavye için on parmak yazma çalışma programıdır. Her klavye için 99 ders ile tekrar, karma ve ek dersler içerir. Harflerin sırası eski HotKey programındaki gibidir, işaretler Türkçe metinde geçme sıklığına göre dizilmiştir; ders metinleri yeniden yazılıp uzatılmıştır. İnternet bağlantısı gerektirmez.</p></div>';
     modal({ title: 'Yardım', wide: true, body: html, focus: false, buttons: [{ label: '✓ Tamam', cls: 'primary' }] });
   }
 
@@ -1191,9 +1142,8 @@
       var u = APP.user(); if (!u) return;
       var s = APP.session(), f = APP.fam(u.layout);
       if (s && (s.state === 'running' || s.state === 'paused' || s.state === 'countdown')) APP.stopRun(true);
-      var n = ((s && s.mode === 'lesson' && s.n) ? s.n : (u.last[f] || 1)) + d;
-      if (n > 99) { APP.toast('Zaten son derstesiniz (Ders 99).'); return; }
-      if (n < 1) { APP.toast('Zaten ilk derstesiniz (Ders 1).'); return; }
+      var n = APP.stepLesson(f, (s && s.mode === 'lesson' && s.n) ? s.n : (u.last[f] || 1), d);
+      if (!n) { APP.toast(d > 0 ? 'Zaten son derstesiniz (Ders 99).' : 'Zaten ilk derstesiniz (Ders 1).'); return; }
       APP.loadLesson(n, f);
     }
     var acts = {

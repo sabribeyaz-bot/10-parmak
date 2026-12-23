@@ -12,6 +12,12 @@ Türkçe F ve Q klavye için on parmak yazma programı: dersler, oyunlar ve piya
 
 İlerlemeniz bu bilgisayarda, tarayıcının içinde saklanır. **10 Parmak.cmd** ile açarsanız kullanıcıların bir kopyası `%LOCALAPPDATA%\10Parmak-Kayit` klasöründe de tutulur; yeni sürüme geçince ya da başka tarayıcıda açılınca kullanıcılar oradan geri gelir. Tek dosyalık sürümü hep aynı tarayıcıda açın. Eski kurulumdan taşımak için açılış ekranındaki **Yedek** düğmesiyle dosya alın, yeni sürümde aynı düğmeyle yükleyin.
 
+## Dersler
+
+Q ve F için ayrı ayrı 99 ders, ayrıca her 3 derste bir tekrar, karma rakam ve işaret dersleri ve 4 ek ders vardır. Her harf, rakam ve işaret kendi dersinde öğretilir. Dersi geçmek için genel barajın yanında yeni harfi de en az %95 doğru ve diğer harflere yakın hızda yazmak gerekir; yalnız o eksikse 1 dakikalık ek tur yeter. Ders uzunluğu Tercihler'den Kısa, Normal ya da Uzun seçilir.
+
+Ders metinleri `araclar/ders_kaynak/` klasöründedir; `node araclar/ders_kaynak/ders_kur.js` komutu `web/js/dersler.js` dosyasını kurar.
+
 ## Kurulum exe'si hakkında
 
 Exe, yaygın ve açık kaynaklı Inno Setup ile bu depodaki kaynaktan GitHub'ın Windows makinesinde üretilir (`araclar/kurulum.iss`). Yalnızca dosyaları kopyalar ve kısayol koyar; komut çalıştırmaz, yönetici izni istemez. Dijital imzalı olmadığı için Windows "bilinmeyen yayıncı" uyarısı gösterebilir. Virüs uyarısı çıkarsa Defender'ı kapatmayın, yukarıdaki ZIP ya da tek dosya yolunu kullanın.

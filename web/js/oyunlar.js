@@ -70,7 +70,7 @@
   function lvData(g, id, f) { var k = f + '-' + id; return g.levels[k] || (g.levels[k] = { cur: 0, done: {} }); }
   function myLv(id) { return lvData(gdata(), id, APP.fam(APP.user().layout)); }
   function reachedLesson(u) {
-    var f = APP.fam(u.layout), n = Math.max(1, u.last[f] || 1);
+    var f = APP.fam(u.layout), n = Math.max(1, Math.floor(u.last[f] || 1));
     for (var i = 1; i <= LAST; i++) if (u.progress[f + i] && u.progress[f + i].passed) n = Math.max(n, i);
     return n;
   }

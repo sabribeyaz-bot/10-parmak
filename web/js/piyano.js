@@ -368,7 +368,7 @@
   var dersNo = null, dersKey = '';
   function usesLesson(src) { return src === 'ders' || src === 'metin'; }
   function lessonNo() { // liste açılınca kullanıcının bulunduğu ders seçili gelir
-    var u = APP.user(), f = APP.fam(u.layout), key = u.id + f; if (dersKey !== key || !dersNo) { dersKey = key; dersNo = u.last[f] || 1; } return dersNo;
+    var u = APP.user(), f = APP.fam(u.layout), key = u.id + f; if (dersKey !== key || !dersNo) { dersKey = key; dersNo = Math.floor(u.last[f] || 1); } return dersNo;
   }
   function menu() {
     var s = APP.session(), id = P && P.song && P.song.id; if (s && s.state === 'running') APP.pause();
