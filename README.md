@@ -6,11 +6,15 @@ Türkçe F ve Q klavye için on parmak yazma programı: dersler, oyunlar ve piya
 
 **Kurulum dosyası (Windows):** [Son sürüm sayfasından](https://github.com/sabribeyaz-bot/10-parmak/releases/latest) `10_Parmak_Kurulum_` ile başlayan exe'yi indirip çift tıklayın. Eski sürümün üstüne kurulur, kullanıcı kayıtları korunur, masaüstüne simge koyar. Ağda oynama da çalışır.
 
-**Kurmadan, tek dosya:** [10_Parmak_2.7_tek_dosya.html](10_Parmak_2.7_tek_dosya.html) sayfasını açın, sağ üstteki indirme düğmesine (Download raw file) basın, inen dosyaya çift tıklayın. Dersler, bütün oyunlar ve piyano çalışır. Ağda oynama bu dosyada yoktur.
+**Kurmadan, tek dosya:** [10_Parmak_2.8_tek_dosya.html](10_Parmak_2.8_tek_dosya.html) sayfasını açın, sağ üstteki indirme düğmesine (Download raw file) basın, inen dosyaya çift tıklayın. Dersler, bütün oyunlar ve piyano çalışır. Ağda oynama bu dosyada yoktur.
 
 **Ağda oynamak için:** Yeşil **Code** düğmesinden **Download ZIP** seçin, zip'i bir klasöre çıkarın, **10 Parmak.cmd** dosyasına çift tıklayın. Masaüstü kısayolu için **Masaustu kisayolu.cmd** dosyasını bir kez çalıştırın; eski sürümün kısayolunu da yeni sürüme çevirir. Masaüstündeki simgenin aynısı, program böyle açılınca görev çubuğunda da görünür, tek dosyalık sürüm tarayıcı sekmesinde açıldığı için orada tarayıcının simgesi kalır.
 
 İlerlemeniz bu bilgisayarda, tarayıcının içinde saklanır. **10 Parmak.cmd** ile açarsanız kullanıcıların bir kopyası `%LOCALAPPDATA%\10Parmak-Kayit` klasöründe de tutulur; yeni sürüme geçince ya da başka tarayıcıda açılınca kullanıcılar oradan geri gelir. Tek dosyalık sürümü hep aynı tarayıcıda açın. Eski kurulumdan taşımak için açılış ekranındaki **Yedek** düğmesiyle dosya alın, yeni sürümde aynı düğmeyle yükleyin.
+
+## Klavye görünümü
+
+Tercihler'deki **Klavyem** bölümünden ya da klavyenin altındaki **Klavye seç** düğmesinden ekrandaki klavye seçilir: Standart, Logitech MX Keys S, MX Keys Mini, K120, Apple Magic Keyboard, Lenovo ThinkPad, Razer BlackWidow V4, Corsair K70, SteelSeries Apex Pro TKL, Keychron K2 ve HyperX Alloy Origins 60. Çizimler `web/js/klavyeler.js` ve `web/css/klavyeler.css` içindedir. Marka adları yalnızca klavyeyi tanıtmak içindir, bu program o firmalarla bağlantılı değildir.
 
 ## Dersler
 

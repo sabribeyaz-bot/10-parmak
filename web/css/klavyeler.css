@@ -1,0 +1,152 @@
+/* 10 Parmak — klavye modelleri (çizim: js/klavyeler.js). Ölçüler gerçek klavye pikselidir, bütünü küçültülerek yerleştirilir. */
+@font-face { font-family: "Jakarta KB"; font-weight: 500; src: url(../fonts/jakarta-500.woff2) format("woff2"); }
+@font-face { font-family: "JetBrains KB"; font-weight: 500; src: url(../fonts/jetbrains-500.woff2) format("woff2"); }
+@font-face { font-family: "JetBrains KB"; font-weight: 700; src: url(../fonts/jetbrains-700.woff2) format("woff2"); }
+@font-face { font-family: "JetBrains KB"; font-weight: 500; src: url(../fonts/jetbrains-ext-500.woff2) format("woff2"); unicode-range: U+0100-02BA, U+20A0-20C0; }
+@font-face { font-family: "JetBrains KB"; font-weight: 700; src: url(../fonts/jetbrains-ext-700.woff2) format("woff2"); unicode-range: U+0100-02BA, U+20A0-20C0; }
+
+/* ---------- yerleşim ---------- */
+.kb-area.modelli { left: 230px; top: 242px; width: 722px; height: 212px; background: none; border: 0; box-shadow: none; }
+.game-kb.modelli { width: 456px; height: 126px; transform: none; background: none; border: 0; box-shadow: none; }
+.modelli .kb-colors { display: none; }
+.modelli .layouts, .modelli .capsled { top: 217px; height: 20px; padding: 0 9px; border-radius: 10px; color: var(--pfg); background: var(--bar); box-shadow: 0 1px 4px rgba(10,16,28,.3); }
+.modelli .layouts { left: auto; right: 0; align-items: center; }
+.modelli .capsled { left: 0; right: auto; }
+.modelli .heat-legend { top: 217px; left: 0; }
+body.kb-modelli .hands-wrap { top: 432px; transform: scale(.86); transform-origin: 50% 0; }
+#kb-model-btn { height: 16px; padding: 0 7px; border: 1px solid currentColor; border-radius: 8px; font: 600 10px/13px "Segoe UI", sans-serif; color: inherit; background: none; cursor: pointer; }
+#kb-model-btn:hover { background: rgba(127,150,180,.3); }
+
+/* ---------- parmak renkleri: her parmağın ayrı rengi var ---------- */
+.mk.mk-L5, .kb-modelli .ring.mk-L5 { --fc: #e11d48; } .mk.mk-L4, .kb-modelli .ring.mk-L4 { --fc: #a16207; } .mk.mk-L3, .kb-modelli .ring.mk-L3 { --fc: #059669; } .mk.mk-L2, .kb-modelli .ring.mk-L2 { --fc: #2563eb; }
+.mk.mk-R2, .kb-modelli .ring.mk-R2 { --fc: #ea580c; } .mk.mk-R3, .kb-modelli .ring.mk-R3 { --fc: #7c3aed; } .mk.mk-R4, .kb-modelli .ring.mk-R4 { --fc: #65a30d; } .mk.mk-R5, .kb-modelli .ring.mk-R5 { --fc: #c026d3; } .mk.mk-T { --fc: #475569; }
+
+/* ---------- ortak çizim ---------- */
+.mk-klavye { position: absolute; left: 0; top: 0; transform-origin: 0 0; text-align: center; white-space: nowrap;
+  --govde: #333; --kenar: #555; --yaricap: 28px; --tus: #222; --tk: 11px; --tg: 0 3px 0 #0e0f12; --yz: #f1f3f7; --yz2: #9aa1ad;
+  --h1: #0796dc; --h2: #0284c7; --hk: #7cd0f7; --hi: rgba(14,165,233,.75);
+  --yfont: "Segoe UI", Arial, sans-serif; --hfont: "Segoe UI", Arial, sans-serif; font-family: var(--yfont); }
+.mk-klavye > div:not(.key) { position: absolute; }
+.mk-govde { left: 0; right: 0; bottom: 0; border-radius: var(--yaricap); background: var(--govde); border: 2px solid var(--kenar); box-shadow: 0 14px 24px rgba(5,10,18,.4), inset 0 2px 1px rgba(255,255,255,.12); }
+.mk-marka { left: 0; right: 0; top: 7px; font: 600 22px/28px var(--yfont); letter-spacing: 1px; color: var(--mr, var(--yz2)); }
+.key.mk { position: absolute; flex: none; margin: 0; padding: 0; border: 0; border-radius: var(--tk); overflow: visible; background: var(--tus); box-shadow: var(--tg); font: 500 23px/72px var(--yfont); color: var(--yz); text-shadow: none; transition: none; }
+.key.mk::after { display: none; }
+.key.mk .heat { border-radius: inherit; }
+.key.mk i { font-style: normal; }
+.mk-y { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 26px; z-index: 1; }
+.mk-y i { display: block; font-size: 16px; line-height: 18px; color: var(--yz2); }
+.mk-sol .mk-y { align-items: flex-start; padding-left: 16px; }
+.mk-sag .mk-y { align-items: flex-end; padding-right: 16px; }
+.mk-h b { position: absolute; left: 0; right: 0; top: 14px; z-index: 1; font: 700 30px/40px var(--hfont); }
+.mk-h .mk-u, .mk-h .mk-a { position: absolute; z-index: 1; font: 500 17px/18px var(--hfont); color: var(--yz2); }
+.mk-u { left: 8px; top: 4px; } .mk-a { right: 8px; bottom: 9px; }
+.mk-h .mk-alty { position: absolute; left: 0; right: 0; top: 44px; z-index: 1; font-size: 15px; line-height: 18px; color: var(--yz2); }
+.mk-s:has(.mk-alty) b { top: 6px; }
+.mk-c { position: absolute; left: 50%; top: 8px; width: 52px; height: 52px; margin-left: -26px; border-radius: 50%; display: none; }
+.mk-cik b::after { content: ""; position: absolute; left: 50%; top: 43px; width: 18px; height: 3px; margin-left: -9px; border-radius: 2px; background: currentColor; opacity: .85; }
+.mk u { position: absolute; inset: 0; border-bottom: 4px solid var(--fc); border-radius: inherit; display: none; z-index: 1; }
+.finger-colors .mk u, .mk-bosluk u { display: block; }
+.mk-fn { display: block; font-size: 17px; line-height: 19px; }
+.mk-fn i { font-size: 15px; line-height: 16px; }
+.mk-win { width: 21px; height: 21px; fill: currentColor; }
+.key.mk-enter { background: none !important; box-shadow: none !important; }
+.mk-enter svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.mk-enter .e0 { fill: var(--ea, #0e0f12); } .mk-enter .e1 { fill: var(--ed, #1f2228); } .mk-enter .e2 { fill: var(--eu, #2b2e35); }
+.mk-enter .mk-y { right: 0; bottom: auto; }
+.mk-cift { position: absolute; inset: 7px 9px; display: grid; grid-template-columns: 1fr auto 1fr; grid-template-rows: 1fr 1fr; font: 500 15px/28px var(--yfont); }
+.mk-cift i:nth-of-type(odd) { text-align: left; } .mk-cift b { font-weight: 500; color: #fff; text-align: right; }
+.mk-cift s { width: 1.5px; height: 16px; margin: 6px 6px 0; background: var(--yz2); opacity: .8; }
+.mk-cift i, .mk-cift b { display: block; font-size: 15px; line-height: 28px; }
+.mk-cift i:nth-of-type(2) { grid-column: 1; } .mk-cift i:nth-of-type(3) { grid-column: 3; text-align: right; }
+.mk-led { display: flex; gap: 22px; padding-left: 12px; } .mk-led i { width: 9px; height: 9px; border-radius: 50%; background: #3b4048; }
+.mk-led i:first-child { background: var(--lr, #4ade80); box-shadow: 0 0 9px var(--lr, #4ade80); }
+.caps-acik .mk-led .mk-capsled, .caps-acik .mk-caps .mk-y::after { background: #4ade80; box-shadow: 0 0 9px #4ade80; }
+.mk-teker { width: 104px; height: 40px; border-radius: 9px; background: repeating-linear-gradient(90deg, #0c0d10 0 4px, #474c55 4px 8px); box-shadow: inset 0 9px 9px rgba(0,0,0,.65), inset 0 -9px 9px rgba(0,0,0,.65), 0 0 0 3px #08090b; }
+
+/* mekanik tuş: yanları görünen yüksek tuş, üstünde ayrı yüzey */
+.mk-y-mek { --tk: 8px; }
+.mk-y-mek .key.mk:not(.mk-enter)::before { content: ""; position: absolute; inset: 3px 6px 9px; left: 6px; width: auto; border-radius: 7px; background: var(--yuz); opacity: 1; box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
+.mk-y-mek .mk-h b { top: 11px; } .mk-y-mek .mk-cik b::after { top: 38px; }
+.mk-y-mek .mk-u { left: 12px; top: 6px; } .mk-y-mek .mk-a { right: 12px; bottom: 13px; }
+.mk-y-mek .mk-h .mk-u, .mk-y-mek .mk-h .mk-a { font-size: 15px; }
+.mk-y-mek .mk-s:has(.mk-alty) b { top: 3px; } .mk-y-mek .mk-alty { top: 38px; }
+.mk-y-mek .mk-y { bottom: 6px; } .mk-y-mek .key.mk { font-size: 19px; }
+.mk-y-mek .mk-y i { font-size: 15px; line-height: 16px; }
+
+/* ışıklı klavyeler: her sütunun tonu ayrı */
+.mk-isik .key.mk { color: hsl(var(--ton) 95% 78%); --yz2: hsl(var(--ton) 70% 66%); box-shadow: 0 0 9px 2px hsl(var(--ton) 95% 55% / .6); }
+
+/* ---------- sıradaki tuş, basılan ve yanlış tuş ---------- */
+.key.mk.hl { background: linear-gradient(180deg, var(--h1), var(--h2)); color: #fff !important; --yz2: #e4f5ff; box-shadow: inset 0 0 0 2px var(--hk), 0 0 24px 5px var(--hi); z-index: 3; }
+.key.mk.wrong { background: linear-gradient(180deg, #ef4444, #b91c1c); color: #fff !important; --yz2: #fee2e2; box-shadow: inset 0 0 0 2px #fca5a5, 0 0 20px 4px rgba(239,68,68,.6); z-index: 3; }
+.key.mk.hl::before { background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,.08)) !important; } .key.mk.wrong::before { background: rgba(255,255,255,.14) !important; }
+.finger-colors .key.mk.hl u, .finger-colors .key.mk.wrong u, .mk-bosluk.hl u { display: none; }
+.mk.hl .mk-c, .mk.wrong .mk-c { background: rgba(255,255,255,.07) !important; box-shadow: 0 0 0 1.5px rgba(255,255,255,.32) !important; }
+.mk-enter.hl .e1 { fill: var(--h2); stroke: var(--hk); stroke-width: 2; } .mk-enter.hl .e2 { fill: var(--h1); } .mk-enter.hl svg { filter: drop-shadow(0 0 9px var(--hi)); }
+.mk-enter.wrong .e1 { fill: #b91c1c; } .mk-enter.wrong .e2 { fill: #dc2626; }
+.key.mk.press { filter: brightness(1.25); transform: translateY(2px); }
+
+/* ---------- Logitech MX Keys S ve Mini ---------- */
+.mk-mxkeyss, .mk-mxmini { --yfont: "Jakarta KB", "Segoe UI", sans-serif; --hfont: "JetBrains KB", Consolas, monospace; }
+.mk-mxkeyss { --govde: linear-gradient(180deg, #454952 0%, #373a42 50%, #2f323a 100%); --kenar: #565a63; --ustz: linear-gradient(180deg, #2b2d35, #1f2126); --mr: #9ba2ae;
+  --tus: linear-gradient(180deg, #23262c, #1b1d22); --tg: inset 0 1px 0 rgba(255,255,255,.07), 0 0 0 1px #15161a, 0 3px 0 1px #111216; --ed: #1f2228; --ea: #111216; --yz: #eceff4; --yz2: #8e96a3;
+  --cukur: linear-gradient(180deg, #141519, #1c1e24); --ck: rgba(255,255,255,.05); }
+.mk-mxmini { --govde: linear-gradient(180deg, #e3e5e8 0%, #d3d6da 55%, #c6c9ce 100%); --kenar: #f3f4f6; --ustz: linear-gradient(180deg, #c9ccd1, #b4b8be); --mr: #5b616b;
+  --tus: linear-gradient(180deg, #fbfbfc, #eeeff1); --tg: inset 0 1px 0 #fff, 0 0 0 1px #b9bdc4, 0 3px 0 1px #a4a9b1; --ed: #f5f6f7; --ea: #a4a9b1; --yz: #2f343c; --yz2: #6b727d;
+  --cukur: linear-gradient(180deg, #e2e4e8, #f4f5f7); --ck: rgba(0,0,0,.06); }
+.mk-ust { left: 45px; right: 45px; top: 0; border-radius: 28px 28px 0 0; background: var(--ustz); border: 1px solid rgba(140,150,165,.3); }
+.mk-ust span { display: block; font: 500 24px/42px var(--yfont); color: var(--mr); -webkit-text-stroke: .5px; }
+.mk-ust em { position: absolute; right: 50px; top: 20px; width: 15px; height: 5px; border-radius: 3px; background: #00d291; box-shadow: 0 0 11px #00d291; }
+.mk-mxkeyss .mk-c, .mk-mxmini .mk-c { display: block; background: var(--cukur); box-shadow: inset 0 3px 5px rgba(0,0,0,.28), 0 0 0 1px var(--ck); }
+.mk-mxkeyss .mk-h b, .mk-mxmini .mk-h b { font-size: 27px; } .mk-mxkeyss .mk-s b, .mk-mxmini .mk-s b { font-size: 22px; }
+.mk-mxkeyss .key.mk, .mk-mxmini .key.mk { font-size: 18px; }
+.mk-mxkeyss .mk-h .mk-u, .mk-mxkeyss .mk-h .mk-a, .mk-mxmini .mk-h .mk-u, .mk-mxmini .mk-h .mk-a { font-size: 15px; line-height: 16px; }
+.mk-mxkeyss .mk-alty, .mk-mxmini .mk-alty { font-size: 12px; top: 38px; }
+.mk-mxkeyss .mk-y i, .mk-mxmini .mk-y i { font: 500 13px/16px var(--hfont); }
+.mk-klavye .mk-cift i { font: 500 15px/28px var(--yfont); }
+.mk-mxkeyss .mk-fn, .mk-mxmini .mk-fn { font-size: 15px; line-height: 18px; }
+.mk-mxkeyss .mk-genis b { font: 500 17px/40px var(--yfont); }
+.mk-mxkeyss .mk-genis .mk-alty { font-family: var(--hfont); }
+.mk-mxmini .mk-cift b { color: #111; }
+.mk-secili .mk-y::after { content: ""; position: absolute; bottom: 9px; width: 12px; height: 4px; border-radius: 2px; background: #fff; box-shadow: 0 0 7px #fff; }
+.mk-mxkeyss .mk-caps .mk-y::after, .mk-mxmini .mk-caps .mk-y::after { content: ""; position: absolute; right: 9px; top: 9px; width: 6px; height: 6px; border-radius: 50%; background: #565d68; }
+.caps-acik .mk-klavye .mk-caps .mk-y::after { background: #4ade80; box-shadow: 0 0 9px #4ade80; }
+
+/* ---------- Logitech K120 ---------- */
+.mk-k120 { --govde: linear-gradient(180deg, #2b2d30, #17181a); --kenar: #3f4246; --yaricap: 22px; --tus: #121315; --yuz: linear-gradient(180deg, #303236, #232528); --tg: 0 2px 0 #050506; --ed: #121315; --eu: #2a2c30; --ea: #050506; --mr: #c9ccd2; }
+/* ---------- Apple Magic Keyboard ---------- */
+.mk-magic { --govde: linear-gradient(180deg, #e4e6e9, #cfd2d6); --kenar: #f5f6f7; --yaricap: 26px; --tus: linear-gradient(180deg, #ffffff, #f7f8f9); --tg: 0 0 0 1px #c3c7cc, 0 2px 2px rgba(0,0,0,.25); --ed: #fbfbfc; --ea: #b4b8be; --yz: #3a3d42; --yz2: #7a7f87; --yfont: -apple-system, "Segoe UI", Arial, sans-serif; --hfont: var(--yfont); }
+.mk-magic .mk-h b { font-weight: 500; font-size: 29px; } .mk-magic .key.mk { font-size: 17px; } .mk-magic .mk-alt em { font-style: normal; font-size: 20px; line-height: 24px; }
+/* ---------- ThinkPad ---------- */
+.mk-thinkpad { --govde: linear-gradient(180deg, #2a2a2c, #1d1d1f); --kenar: #3a3a3d; --yaricap: 14px; --tk: 9px 9px 18px 18px; --tus: linear-gradient(180deg, #17171a, #101012); --tg: inset 0 1px 0 rgba(255,255,255,.08), 0 0 0 1px #000, 0 2px 0 1px #000; --ed: #141416; --ea: #000; }
+.mk-thinkpad .key.mk { font-size: 18px; } .mk-thinkpad .mk-ok { border-radius: 7px; }
+.mk-nokta { width: 23px; height: 23px; margin: -11px 0 0 -11px; border-radius: 50%; z-index: 2; background: radial-gradient(circle at 40% 35%, #ff6b6b, #d01818 55%, #8c0a0a); box-shadow: 0 2px 4px rgba(0,0,0,.7); }
+/* ---------- Razer BlackWidow ---------- */
+.mk-blackwidow { --govde: linear-gradient(180deg, #1d1f1e, #0d0e0e); --kenar: #2f3331; --yaricap: 14px; --tus: #0b0c0c; --yuz: linear-gradient(180deg, #222524, #181a19); --tg: 0 0 10px 1px rgba(68,214,44,.55); --ed: #0b0c0c; --eu: #1d201f; --ea: #2a8a1c; --yz: #6df058; --yz2: #3fae30; --mr: #44d62c; --lr: #44d62c; }
+.mk-blackwidow .mk-marka { letter-spacing: 6px; }
+/* ---------- Corsair K70 ---------- */
+.mk-k70 { --govde: repeating-linear-gradient(90deg, rgba(255,255,255,.025) 0 2px, transparent 2px 5px), linear-gradient(180deg, #3a3d42, #1d1f22); --kenar: #5a5e65; --yaricap: 10px; --tus: #0d0e10; --yuz: linear-gradient(180deg, #25272b, #191b1e); --ed: #0d0e10; --eu: #1f2124; --ea: hsl(210 90% 55%); --mr: #f5d90a; }
+.mk-k70 .mk-marka { letter-spacing: 5px; }
+/* ---------- SteelSeries Apex Pro TKL ---------- */
+.mk-apexpro { --govde: linear-gradient(180deg, #26282c, #131416); --kenar: #45484e; --yaricap: 16px; --tus: #0e0f11; --yuz: linear-gradient(180deg, #232529, #1a1c1f); --ed: #0e0f11; --eu: #1f2124; --ea: hsl(245 90% 60%); --mr: #ff6a2b; }
+/* ---------- Keychron K2 ---------- */
+.mk-k2 { --govde: linear-gradient(180deg, #3b3e43, #2a2c30); --kenar: #54585e; --yaricap: 16px; --tus: #b9bcc0; --yuz: linear-gradient(180deg, #ececed, #dcdde0); --tg: 0 2px 0 #15161a; --ed: #b9bcc0; --eu: #6d7278; --ea: #15161a; --yz: #2b2e33; --yz2: #6a6f76; }
+.mk-k2 .mk-o:not(.mk-g0):not(.mk-g2) { --tus: #4b4f55; --yuz: linear-gradient(180deg, #747980, #666b72); --yz: #fff; --ed: #4b4f55; } .mk-k2 .mk-g0, .mk-k2 .mk-g2 { --yz: #2b2e33; }
+.mk-k2 .mk-o.mk-esc:not(.mk-g0):not(.mk-g2) { --tus: #b8481a; --yuz: linear-gradient(180deg, #f3743a, #e2622a); }
+.mk-k2 .key.mk { font-size: 17px; }
+/* ---------- HyperX Alloy Origins 60 ---------- */
+.mk-alloy60 { --govde: linear-gradient(180deg, #2c2d31, #161719); --kenar: #54565c; --yaricap: 14px; --tus: #0c0d0f; --yuz: linear-gradient(180deg, #232428, #191a1d); --ed: #0c0d0f; --eu: #1f2023; --ea: hsl(290 90% 60%); }
+
+/* ---------- seçim: Tercihler ve kart penceresi ---------- */
+.kb-onizle { position: relative; }
+.kb-onizle > div { position: absolute; transform-origin: 0 0; }
+.kb-onizle > .std { padding: 10px; border-radius: 10px; --kb-key: linear-gradient(180deg, #21242b 0%, #16181d 100%); --kb-key-border: #3d434f; --kb-key-flat: #1c1f25; --kb-key-hi: rgba(255,255,255,.1); --kb-fg: #f4f7fc; --kb-dish: none; background: linear-gradient(180deg, #323741, #22262d); }
+.pf-klavye { display: grid; grid-template-columns: 210px 1fr; gap: 14px; align-items: center; }
+.pf-klavye select { width: 100%; }
+.pf-klavye .kb-onizle { height: 134px; }
+.modal.klavyeler { width: 912px; }
+.kbm-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 4px 0; }
+.kbm { padding: 8px 8px 6px; border: 2px solid var(--bd2); border-radius: 10px; text-align: center; color: var(--fg); background: var(--surf); cursor: pointer; }
+.kbm:hover { border-color: var(--acc); } .kbm.on { border-color: var(--acc); box-shadow: 0 0 0 2px var(--acc); }
+.kbm .kb-onizle { width: 196px; height: 62px; margin: 0 auto 5px; pointer-events: none; }
+.kbm strong, .kbm small { display: block; } .kbm strong { font-size: 12.5px; } .kbm small { font-size: 10.5px; line-height: 13px; color: var(--fg2); }

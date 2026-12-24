@@ -857,6 +857,21 @@
     root.classList.add('see');
   }
 
+  // ------------------------------------------------------------------ klavye modelleri: tıklanan klavye hemen uygulanır
+  function keyboardsDialog() {
+    var u = APP.user(), p = u.prefs, old = p.kbModel, root = $('#modal-root'), K = APP.KLAVYELER;
+    function pick(id) { p.kbModel = id; APP.applyPrefs(u); APP.save(); $$('.kbm', root).forEach(function (b) { var on = b.getAttribute('data-id') === K.model(id).id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
+    modal({
+      title: 'Klavye seç', cls: 'klavyeler', focus: false,
+      body: '<div class="kbm-grid">' + K.liste.map(function (m) { return '<button type="button" class="kbm" data-id="' + m.id + '"><span class="kb-onizle" style="display:block"><div></div></span><strong>' + esc(m.ad) + '</strong><small>' + esc(m.not) + '</small></button>'; }).join('') + '</div>',
+      buttons: [{ label: 'Önceki klavyeye dön', onClick: function () { pick(old); return false; } }, { label: 'Tamam', cls: 'primary' }],
+      onOpen: function () {
+        $$('.kbm', root).forEach(function (b) { K.onizle($('.kb-onizle div', b), b.getAttribute('data-id'), u.layout, 196, 62); b.addEventListener('click', function () { pick(b.getAttribute('data-id')); }); });
+        pick(p.kbModel);
+      }
+    });
+  }
+
   // ------------------------------------------------------------------ tercihler
   var SYMBOLS = ['♦', '●', '▪', '☺', '☻', '▼', '♥', '×', '▒', '█'];
   function prefsDialog() {
@@ -865,9 +880,11 @@
     var chk = function (id, l, v) { return '<label class="check"><input type="checkbox" id="' + id + '"' + (v ? ' checked' : '') + '> ' + l + '</label>'; };
     var kbOpts = [['tema', 'Temanın rengi'], ['obsidian', 'Obsidyen (MX Keys S)'], ['silver', 'Gümüş'], ['navy', 'Gece Mavisi'], ['emerald', 'Zümrüt'], ['cream', 'Klasik Krem']];
     if (p.kbColor && /^#/.test(p.kbColor)) kbOpts.push([p.kbColor, 'Özel (' + p.kbColor + ')']);
-    var body = '<div class="form-grid"><fieldset><legend>Görünüm</legend>' +
+    var K = APP.KLAVYELER, mdl = K.model(p.kbModel).id;
+    var body = '<fieldset><legend>Klavyem</legend><div class="pf-klavye"><div><div class="form-row"><label>Klavye modeli</label>' + sel('pf-kbm', K.liste.map(function (m) { return [m.id, m.ad]; }), mdl) + '</div><small id="pf-kbnot"></small><small style="display:block;margin-top:8px">Hepsini resimli görmek için ana ekranda klavyenin altındaki “Klavye seç” düğmesine basın.</small></div><div class="kb-onizle"><div id="pf-kbres"></div></div></div></fieldset>' +
+      '<div class="form-grid"><fieldset><legend>Görünüm</legend>' +
       '<div class="form-row"><label>Tema</label>' + sel('pf-theme', APP.TEMALAR.map(function (t) { return [t.id, t.ad + (t.koyu ? ' (koyu)' : t.ferah ? ' (aydınlık)' : ' (açık)')]; }), APP.tema(p.theme).id) + '<small style="display:block;margin-top:2px">Resimli seçim için araç çubuğundaki Tema düğmesine basın.</small></div>' +
-      '<div class="form-row"><label>Klavye rengi</label>' + sel('pf-kbc', kbOpts, p.kbColor || 'tema') + '</div>' +
+      '<div class="form-row"><label>Klavye rengi (yalnız standart klavyede)</label>' + sel('pf-kbc', kbOpts, p.kbColor || 'tema') + '</div>' +
       '<div class="form-row"><label>Yazı tipi</label>' + sel('pf-ff', [
         ['consolas', 'Consolas (Modern & Net)'],
         ['cascadia', 'Cascadia Mono (Yazılımcı)'],
@@ -894,7 +911,7 @@
       '<div class="form-row"><label>Net hız barajı (Acemi / Orta / İleri)</label><div style="display:flex;gap:6px"><input type="number" id="pf-n1" min="10" max="500" value="' + st.passNet.acemi + '" style="width:33%"><input type="number" id="pf-n2" min="10" max="500" value="' + st.passNet.orta + '" style="width:33%"><input type="number" id="pf-n3" min="10" max="500" value="' + st.passNet.ileri + '" style="width:33%"></div></div></div></fieldset>';
     function applyAll() {
       var kc = $('#pf-kbc').value, th = $('#pf-theme').value; if (th !== APP.tema(p.theme).id && kc === (p.kbColor || 'tema')) kc = 'tema'; // yeni tema kendi klavyesiyle gelir
-      p.theme = th; p.kbColor = kc; p.fontFamily = $('#pf-ff').value; p.fontSize = $('#pf-fs').value; p.hands = $('#pf-hands').checked; p.keyboard = $('#pf-kb').checked;
+      p.theme = th; p.kbColor = kc; p.kbModel = $('#pf-kbm').value; p.fontFamily = $('#pf-ff').value; p.fontSize = $('#pf-fs').value; p.hands = $('#pf-hands').checked; p.keyboard = $('#pf-kb').checked;
       p.keySound = $('#pf-ks').checked; p.errSound = $('#pf-es').checked; p.doneSound = $('#pf-ds').checked; p.applause = $('#pf-ap').checked; p.soundProfile = $('#pf-sp').value; p.volume = +$('#pf-vol').value; p.countdown = $('#pf-cd').checked; p.nextLine = $('#pf-next').checked; p.oneLine = !!$('#pf-one').value; p.fingerColors = $('#pf-fc').checked; $('#opt-one').checked = p.oneLine; p.goalMin = +$('#pf-goal').value;
       var boy = $('#pf-boy').value, boyDegisti = boy !== p.dersBoyu; p.dersBoyu = boy;
       var sym = $('input[name=pf-sym]:checked'); if (sym) p.symbol = sym.value;
@@ -916,6 +933,8 @@
       title: 'Tercihler', wide: true, body: body, focus: false,
       buttons: [{ label: '✗ Vazgeç' }, { label: '✓ Kaydet', cls: 'primary', onClick: applyAll }],
       onOpen: function () {
+        var kbGoster = function () { var id = $('#pf-kbm').value; $('#pf-kbnot').textContent = K.model(id).not; K.onizle($('#pf-kbres'), id, u.layout, 470, 134); };
+        $('#pf-kbm').addEventListener('change', kbGoster); kbGoster();
         $('#pf-vol').addEventListener('input', function (e) { $('#pf-volv').textContent = e.target.value; });
         $('#pf-test').addEventListener('click', function () {
           var old = p.volume, ok = p.keySound, er = p.errSound, osp = p.soundProfile; p.volume = +$('#pf-vol').value; p.soundProfile = $('#pf-sp').value; p.keySound = true; p.errSound = true; APP.audio();
@@ -950,7 +969,7 @@
       '<h4>Başlarken</h4><p>Kullanıcı adınıza tıklayın, klavye türünüzü (F, Q1, Q2, Q3) klavyenin altından seçin. <b>▶ Başlat</b> düğmesine ya da <b>Enter</b> tuşuna basın. Örnek satırdaki metni yazın; satır bitince <b>Enter</b> ile sonraki satıra geçin.</p>' +
       '<h4>Parmak yerleşimi</h4><p>Basmanız gereken tuş klavyede <b style="color:var(--ok)">renkli</b> yanar, hangi parmağı kullanacağınız ellerde gösterilir. Tuşların rengi parmağı anlatır: serçe mor, yüzük mavi, orta sarı, işaret turuncu; ellerde de aynı renkler vardır. Büyük harf ve sembollerde Shift ya da Alt Gr tuşu da yanar. Yeşil dikey çizgiler sol ve sağ elin sınırıdır. Q klavyede işaret parmakları F ve J, F klavyede A ve K tuşlarındaki çıkıntılara konur.</p>' +
       '<h4>Renkler</h4><p>Örnek satırda doğru yazılan harfler yeşil, yanlışlar kırmızı zeminli görünür; sıradaki harf mavi çerçevelidir. ↵ işareti Enter’a basmanız gerektiğini gösterir.</p>' +
-      '<h4>Seçenekler</h4><ul><li><b>Yazdığımı maskele:</b> yazdıklarınız * olarak görünür, ekrana bakmadan yazmayı öğretir.</li><li><b>Geri almayı yasakla:</b> Backspace çalışmaz.</li><li><b>Hataları engelle:</b> yanlış tuş yazılmaz, doğrusunu basana kadar beklenir.</li><li><b>Hataları göster:</b> yanlış harflerin yerinde Tercihler’de seçtiğiniz sembol görünür.</li></ul>' +
+      '<h4>Klavye görünümü</h4><p>Ekrandaki klavyeyi kendi klavyenize benzetmek için klavyenin altındaki “Klavye seç” düğmesine ya da Tercihler’deki Klavyem bölümüne girin. Parmak kuralları bütün modellerde aynıdır.</p><h4>Seçenekler</h4><ul><li><b>Yazdığımı maskele:</b> yazdıklarınız * olarak görünür, ekrana bakmadan yazmayı öğretir.</li><li><b>Geri almayı yasakla:</b> Backspace çalışmaz.</li><li><b>Hataları engelle:</b> yanlış tuş yazılmaz, doğrusunu basana kadar beklenir.</li><li><b>Hataları göster:</b> yanlış harflerin yerinde Tercihler’de seçtiğiniz sembol görünür.</li></ul>' +
       '<h4>Hız ve puanlar</h4><ul><li><b>Brüt hız:</b> dakikada yazılan karakter (Enter dahil).</li><li><b>Net hız:</b> dakikada doğru yazılan karakter.</li><li><b>Kelime/dk:</b> net hızın beşte biri (beş vuruş bir kelime sayılır).</li><li><b>Doğruluk:</b> hatasız vuruşların tüm vuruşlara oranı.</li><li><b>Başarı indeksi (0–100):</b> doğruluk × (net hız ÷ hedef hız); hedefe ulaşınca doğruluk oranına eşit olur.</li><li>Gösterge, ilk 3 saniyeden sonra ortalama net hızı gösterir; 10 saniyeden sonra altında son 10 saniyenin anlık hızı yazar.</li></ul>' +
       '<h4>Ders geçme</h4><p>Bir dersi geçmek için dersi sonuna kadar yazıp doğruluk ve net hız barajını aşmalısınız (varsayılan doğruluk acemide %95, orta ve ileride %90; hız  Acemi 60, Orta 100, İleri 120 net kar/dk). Ders kilidi açıksa bir ders geçilmeden sonrakine geçilemez. Baraj ve kilit Tercihler’den değiştirilebilir.</p><p><b>Yeni harf:</b> ders ayrıca öğrettiği harfi ya da işareti de denetler. Onu en az %95 doğru ve diğer harflere yakın hızda yazmalısınız. Yalnız o eksikse dersi baştan yazmazsınız; 1 dakikalık ek turu geçmeniz yeter. Her 3 derste bir tekrar dersi gelir; yarısı son üç dersten, yarısı daha eskilerden ve zayıf tuşlarınızdandır. Üç gün ya da daha uzun ara verirseniz açılışta isteğe bağlı 1 dakikalık hatırlatma çıkar. Tekrar, karma ve ek dersler sonraki dersi kilitlemez. Derslerin Kısa, Normal ya da Uzun olması Tercihler’den seçilir.</p>' +
       '<h4>Kısayollar</h4><ul><li><b>Enter:</b> başlat / sonraki satır</li><li><b>Esc:</b> duraklat / devam et (pencereden çıkınca otomatik duraklar)</li><li><b>Yapıştırma</b> yazma alanında kapalıdır.</li></ul>' +
@@ -1161,6 +1180,7 @@
       exit: exitApp
     };
     $$('[data-act]').forEach(function (b) { b.addEventListener('click', function () { var f = acts[b.getAttribute('data-act')]; if (f) f(); }); });
+    $('#kb-model-btn').addEventListener('click', keyboardsDialog);
     $('#day-info').addEventListener('click', function () { statsDialog(null, false, 'hafta'); });
     document.addEventListener('visibilitychange', function () { if (document.hidden) APP.playSave(); });
     var setKbCol = function (val) {

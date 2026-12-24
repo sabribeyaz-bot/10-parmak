@@ -40,7 +40,7 @@
       name: name, pin: pin || null, created: Date.now(), lastActive: null,
       layout: layout || 'q1', layoutChosen: !!layout, last: { f: 1, q: 1 },
       options: { mask: false, nobs: true, block: false, show: false },
-      prefs: { theme: 'klasik', kbColor: 'tema', fontFamily: 'consolas', fontSize: 'normal', hands: true, keyboard: true, countdown: true, nextLine: true, oneLine: false, fingerColors: true, goalMin: 15, keySound: true, errSound: true, doneSound: true, applause: true, volume: 100, symbol: '♦', soundProfile: 'daktilo', dersBoyu: 'normal' },
+      prefs: { theme: 'klasik', kbModel: 'standart', kbColor: 'tema', fontFamily: 'consolas', fontSize: 'normal', hands: true, keyboard: true, countdown: true, nextLine: true, oneLine: false, fingerColors: true, goalMin: 15, keySound: true, errSound: true, doneSound: true, applause: true, volume: 100, symbol: '♦', soundProfile: 'daktilo', dersBoyu: 'normal' },
       results: [], progress: {}, keyStats: {}, confusion: {}, customTexts: [], games: {}, playDays: {}, dersV: 4
     };
   }
@@ -457,6 +457,8 @@
     b.classList.toggle('no-hands', !p.hands);
     b.classList.toggle('no-keyboard', !p.keyboard);
     applyKeyboardColor(p.kbColor || 'tema');
+    var kb = $('#keyboard'); // klavye modeli değiştiyse yeniden çizilir
+    if (u && kb.firstChild && kb.getAttribute('data-model') !== APP.KLAVYELER.model(p.kbModel).id) { renderKeyboard(kb, u.layout); $('#heat-legend').classList.add('hidden'); renderHighlight(); }
   }
   APP.applyPrefs = applyPrefs;
 
@@ -464,6 +466,8 @@
   var SPECIAL_LABEL = { bksp: '⟵', tab: '↹', caps: 'Caps<br>Lock', enter: '↵', lshift: '⇧', rshift: '⇧', altgr: 'Alt Gr', space: '' };
   function renderKeyboard(container, layoutName, opts) {
     opts = opts || {};
+    container.classList.remove('heat-on');
+    if (!opts.mini && APP.KLAVYELER.yerlestir(container, layoutName)) return; // seçilen klavye modeli (klavyeler.js)
     var L = window.KLAVYE.LAYOUTS[layoutName];
     var html = '';
     L.rows.forEach(function (row) {
@@ -490,7 +494,7 @@
       });
       html += '</div>';
     });
-    container.innerHTML = html; container.classList.remove('heat-on');
+    container.innerHTML = html;
   }
   APP.renderKeyboard = renderKeyboard;
 
@@ -526,7 +530,7 @@
     var T = { L5: [71, 43], L4: [104, 30], L3: [128, 26], L2: [152, 47], L1: [163, 102], R1: [200, 102], R2: [211, 47], R3: [234, 26], R4: [259, 30], R5: [291, 43] };
     var o = '<defs><radialGradient id="tipglow" cx=".5" cy=".5" r=".55"><stop offset="0" stop-color="#fef08a"/><stop offset=".45" style="stop-color:var(--hl1)" stop-opacity=".95"/><stop offset="1" style="stop-color:var(--hl2)" stop-opacity="0"/></radialGradient></defs>' +
       '<image href="img/eller_holo.png" x="-14" y="-34" width="390" height="235" opacity=".95"/>';
-    Object.keys(T).forEach(function (k) { o += '<circle class="ring fg' + k.charAt(1) + '" cx="' + T[k][0] + '" cy="' + T[k][1] + '" r="6.5"/>'; });
+    Object.keys(T).forEach(function (k) { o += '<circle class="ring fg' + k.charAt(1) + ' mk-' + k + '" cx="' + T[k][0] + '" cy="' + T[k][1] + '" r="6.5"/>'; });
     Object.keys(T).forEach(function (k) { o += '<ellipse class="tip" id="tip-' + k + '" cx="' + T[k][0] + '" cy="' + T[k][1] + '" rx="12" ry="12"/>'; });
     svg.innerHTML = o;
   }
@@ -1122,7 +1126,7 @@
   function updateCaps(e) {
     if (!e.getModifierState) return;
     var on = e.getModifierState('CapsLock');
-    $('#caps-led').classList.toggle('on', on);
+    $('#caps-led').classList.toggle('on', on); document.body.classList.toggle('caps-acik', on);
     $('#caps-warn').classList.toggle('hidden', !on);
   }
 
