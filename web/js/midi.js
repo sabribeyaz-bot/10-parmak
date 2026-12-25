@@ -18,7 +18,7 @@
     function etiket(i) { return String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]); }
     while (p < 64 && p + 14 <= b.length && etiket(p) !== 'MThd') p++; // RIFF sarmalı dosyalarda başlık içeridedir
     if (p + 14 > b.length || etiket(p) !== 'MThd') throw hata('Bu bir MIDI dosyası değil.');
-    var div = v.getUint16(p + 12), smpte = div & 0x8000, tempo = [], olcu = [], gruplar = {}, sira = [];
+    var div = v.getUint16(p + 12), smpte = div & 0x8000, tempo = [], olcu = [], gruplar = {}, sira = [], pedal = {};
     if (!div) throw hata('Dosya bozuk görünüyor.');
     p += 8 + v.getUint32(p + 4);
     for (var iz = 0; p + 8 <= b.length; iz++) {
@@ -44,12 +44,13 @@
         var ust = durum >> 4, kanal = durum & 15, x = b[i++], y = ust === 12 || ust === 13 ? 0 : b[i++];
         if (ust === 15 || i > son) break;
         if (ust === 12) prog[kanal] = x;
+        if (ust === 11 && x === 64) (pedal[kanal] = pedal[kanal] || []).push({ t: t, on: y >= 64 });
         if (kanal === 9 || (ust !== 8 && ust !== 9)) continue; // davul kanalı çalınmaz
         var key = kanal + '-' + x; kapat(key);
         if (ust === 9 && y) {
           var gk = iz + '-' + kanal, g = gruplar[gk];
-          if (!g) { g = gruplar[gk] = { prog: prog[kanal] || 0, n: [] }; sira.push(g); benim.push(g); }
-          g.n.push(acik[key] = { m: x, s: t, e: t });
+          if (!g) { g = gruplar[gk] = { prog: prog[kanal] || 0, kanal: kanal, n: [] }; sira.push(g); benim.push(g); }
+          g.n.push(acik[key] = { m: x, s: t, e: t, v: y });
         }
       }
       for (var k in acik) kapat(k);
@@ -70,7 +71,16 @@
       for (var i = 0; i < olcu.length && olcu[i].t <= t; i++) { no += Math.ceil((olcu[i].t - bas) / u); bas = olcu[i].t; u = olcu[i].u; }
       return no + Math.floor((t - bas) / u);
     }
-    sira.forEach(function (g) { g.n.forEach(function (n) { n.o = smpte ? 0 : olcuNo(n.s); n.s = sn(n.s); n.e = Math.max(n.s + 0.05, sn(n.e)); }); g.n.sort(function (a, c) { return a.s - c.s || c.m - a.m; }); });
+    // pedal basılıyken bırakılan nota, pedal kalkana ya da aynı ses yeniden çalınana kadar çınlar (r)
+    sira.forEach(function (g) {
+      var ped = (pedal[g.kanal] || []).sort(sirala), son = {}; if (ped.length) sira.pedal = true;
+      g.n.slice().sort(function (a, c) { return c.s - a.s; }).forEach(function (n) {
+        var i = 0, on = false; while (i < ped.length && ped[i].t <= n.e) on = ped[i++].on;
+        while (on && i < ped.length && ped[i].on) i++;
+        n.r = on && i < ped.length ? ped[i].t : n.e; if (son[n.m] != null) n.r = Math.max(n.e, Math.min(n.r, son[n.m])); son[n.m] = n.s;
+      });
+    });
+    sira.forEach(function (g) { g.n.forEach(function (n) { n.o = smpte ? 0 : olcuNo(n.s); n.s = sn(n.s); n.e = Math.max(n.s + 0.05, sn(n.e)); n.r = Math.max(n.e, sn(n.r)); }); g.n.sort(function (a, c) { return a.s - c.s || c.m - a.m; }); });
     if (!sira.length) throw hata('Bu dosyada çalınacak nota yok.');
     return sira;
   }
@@ -91,13 +101,15 @@
     return top / ez.length + Math.min(1, dolu / 60) * 8 + Math.min(1, ez.length / 60) * 12 +
       (/melod|vocal|voice|vokal|lead|solo|right|sağ|treble/i.test(g.ad) ? 15 : 0) - (/bass|left|sol el|string|pad|chord/i.test(g.ad) || g.prog >> 3 === 4 ? 15 : 0);
   }
-  function kur(gruplar, sec) { // kaydedilecek biçim: m = [ses, başlangıç, süre, ölçü başı, ...], e = [ses, başlangıç, süre, ...]
-    var a = ezgi(gruplar[sec]), es = a.es, bas = Infinity, var1 = {}, m = [], e = [], o = -1;
+  // kaydedilecek biçim: m = [ses, başlangıç, süre, ölçü başı, ...], e = [ses, başlangıç, süre, ...]
+  // dosyada pedal varsa ayrıca mv ve ev = [vuruş gücü, çınlama süresi, ...] (m ve e ile aynı sırada)
+  function kur(gruplar, sec) {
+    var a = ezgi(gruplar[sec]), es = a.es, bas = Infinity, var1 = {}, m = [], e = [], mv = [], ev = [], o = -1;
     gruplar.forEach(function (g, i) { if (i !== sec) es = es.concat(g.n); g.n.forEach(function (n) { bas = Math.min(bas, n.s); }); });
     function ms(x) { return Math.round(x * 1000); }
-    a.ez.forEach(function (n) { var1[n.m + '-' + ms(n.s)] = 1; m.push(n.m, ms(n.s - bas), ms(n.e - n.s), n.o !== o ? 1 : 0); o = n.o; });
-    es.sort(function (x, y) { return x.s - y.s; }).forEach(function (n) { var k = n.m + '-' + ms(n.s); if (var1[k]) return; var1[k] = 1; e.push(n.m, ms(n.s - bas), ms(n.e - n.s)); });
-    return { m: m, e: e };
+    a.ez.forEach(function (n) { var1[n.m + '-' + ms(n.s)] = 1; m.push(n.m, ms(n.s - bas), ms(n.e - n.s), n.o !== o ? 1 : 0); mv.push(n.v, ms(n.r - n.s)); o = n.o; });
+    es.sort(function (x, y) { return x.s - y.s; }).forEach(function (n) { var k = n.m + '-' + ms(n.s); if (var1[k]) return; var1[k] = 1; e.push(n.m, ms(n.s - bas), ms(n.e - n.s)); ev.push(n.v, ms(n.r - n.s)); });
+    return gruplar.pedal ? { m: m, e: e, mv: mv, ev: ev } : { m: m, e: e };
   }
 
   // ------------------------------------------------------------------ çalınacak hale getirme
@@ -109,12 +121,12 @@
     }
     for (i = 0; i < k.m.length; i += 4) {
       var m = k.m[i] + 12 * kay; while (m < LO) m += 12; while (m > HI) m -= 12;
-      out.push({ m: m, a: k.m[i], s: k.m[i + 1] / 1000, d: k.m[i + 2] / 1000, l: k.m[i + 2] / 1000, bar: !!k.m[i + 3] });
+      out.push({ m: m, a: k.m[i], s: k.m[i + 1] / 1000, d: k.m[i + 2] / 1000, l: k.m[i + 2] / 1000, bar: !!k.m[i + 3], v: k.mv && k.mv[i / 2], r: k.mv && k.mv[i / 2 + 1] / 1000 });
     }
     out.forEach(function (n, i) { if (out[i + 1]) n.d = Math.max(0.03, out[i + 1].s - n.s); }); // d: sonraki notaya kadar, l: gerçek süre
     return out;
   }
-  function eslik(k) { var out = []; for (var i = 0; i < k.e.length; i += 3) out.push({ m: k.e[i], s: k.e[i + 1] / 1000, d: k.e[i + 2] / 1000 }); return out; }
+  function eslik(k) { var out = []; for (var i = 0; i < k.e.length; i += 3) out.push({ m: k.e[i], s: k.e[i + 1] / 1000, d: k.e[i + 2] / 1000, v: k.ev && k.ev[i / 3 * 2], r: k.ev && k.ev[i / 3 * 2 + 1] / 1000 }); return out; }
 
   // ------------------------------------------------------------------ kayıt
   function sayilar(a, n) { return Array.isArray(a) && a.length % n === 0 && a.every(function (x) { return typeof x === 'number' && isFinite(x) && x >= 0; }); }
@@ -126,10 +138,11 @@
     var s = JSON.stringify(a); if (s.length > SINIR) return false;
     try { localStorage.setItem(STORE, s); return true; } catch (e) { return false; }
   }
+  function guclu(s) { return sayilar(s.mv, 2) && sayilar(s.ev, 2) && s.mv.length * 2 === s.m.length && s.ev.length * 3 === s.e.length * 2; }
   function yukle() { // şarkı listesini kayıttakilerle tazeler
     window.SARKILAR = window.SARKILAR.filter(function (s) { return !s.kendi; }).concat(liste().map(function (s) {
       var n = s.m.length / 4, hiz = n / Math.max(1, (s.m[s.m.length - 3] - s.m[1]) / 1000);
-      return { id: s.id, ad: s.ad, kim: 'Sizin eklediğiniz', bpm: 60, zor: hiz < 1.6 ? 1 : hiz < 3 ? 2 : 3, renk: '#2563eb', kendi: { m: s.m, e: s.e } };
+      return { id: s.id, ad: s.ad, kim: 'Sizin eklediğiniz', bpm: 60, zor: hiz < 1.6 ? 1 : hiz < 3 ? 2 : 3, renk: '#2563eb', akici: !!s.akici, kendi: guclu(s) ? { m: s.m, e: s.e, mv: s.mv, ev: s.ev } : { m: s.m, e: s.e } };
     }));
   }
 
@@ -139,9 +152,10 @@
     bolumAdi: function (g, i) { return (i + 1) + '. ' + (g.ad ? g.ad + ' • ' : '') + (AILE[g.prog >> 3] || AILE[0]) + ' (' + g.n.length + ' nota)'; },
     sure: function (gr) { var a = Infinity, z = 0; gr.forEach(function (g) { g.n.forEach(function (n) { a = Math.min(a, n.s); z = Math.max(z, n.e); }); }); return z - a; },
     ekle: function (ad, gr, sec) { // yeni kimliği, yer yoksa null döndürür
-      var k = kur(gr, sec), id = 'k' + Date.now().toString(36), a = liste(); a.push({ id: id, ad: ad, m: k.m, e: k.e });
+      var k = kur(gr, sec), id = 'k' + Date.now().toString(36), a = liste(); a.push(Object.assign({ id: id, ad: ad, akici: !!k.mv }, k)); // pedallı dosyada akıcı çalma açık gelir
       if (!yaz(a)) return null; yukle(); return id;
     },
+    akici: function (id, on) { yaz(liste().map(function (s) { if (s.id === id) s.akici = on; return s; })); },
     sil: function (id) { yaz(liste().filter(function (s) { return s.id !== id; })); yukle(); }
   };
   yukle();
