@@ -1,5 +1,5 @@
 /* 10 Parmak — oyun menüsünün yerleşimi (15 kart), günlük görev, turnuva ve rozet penceresi */
-#games-top { position: absolute; left: 8px; top: 96px; width: 944px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#games-top { position: absolute; left: 8px; top: 96px; width: 944px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .gtop { display: flex; align-items: center; gap: 10px; height: 56px; padding: 5px 12px 5px 8px; border: 1px solid rgba(255,255,255,.45); border-radius: 12px; text-align: left; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.4); box-shadow: 0 3px 8px rgba(15,23,42,.3); transition: transform .15s, box-shadow .15s; }
 .gtop:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(15,23,42,.38); }
 .gtop:focus-visible, #badges-open:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
@@ -10,6 +10,7 @@
 #daily-open { background: var(--g-daily); }
 #net-open { background: var(--g-games); }
 #cup-open { background: var(--g-piano); }
+#inet-open { background: linear-gradient(135deg, #0b4f9e, #0e7490); }
 #games-grid { position: absolute; left: 8px; top: 160px; width: 944px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 #games-grid .gcard { height: 106px; padding: 6px 7px; gap: 8px; }
 #games-grid .gpic { width: 56px; margin: -6px 0 -6px -7px; }

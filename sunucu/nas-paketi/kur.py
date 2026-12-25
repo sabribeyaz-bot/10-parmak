@@ -1,0 +1,145 @@
+"""10 Parmak oyun sunucusunu ZyXEL NSA221'e kurar (NAS'ın kendi paket sistemiyle).
+
+NAS'a bağlanan kod nas221 projesindedir (app/server.py); parola yalnızca bu pencerede sorulur, hiçbir yere yazılmaz.
+Kullanım: python kur.py <nas klasörü> [--kaldir]
+"""
+import ftplib, getpass, io, socket, sys, time, traceback, urllib.request
+from datetime import datetime
+from pathlib import Path
+
+BURASI = Path(__file__).resolve().parent
+DEPO = "/admin/zy-pkgs"
+AD, KAPI = "OnParmak", 47811
+GUNLUK = BURASI / "kurulum-gunlugu.txt"
+
+
+def yaz(s):
+    print(s, flush=True)
+    with GUNLUK.open("a", encoding="utf-8") as f:
+        f.write(f"{datetime.now():%Y-%m-%d %H:%M:%S} {s}\n")
+
+
+def acik(host, port, sure=4):
+    try:
+        socket.create_connection((host, port), sure).close()
+        return True
+    except OSError:
+        return False
+
+
+def sunucu_yanit(host):
+    try:
+        r = urllib.request.build_opener(urllib.request.ProxyHandler({})).open(f"http://{host}:{KAPI}/10p/selam", data=b"", timeout=6)
+        return b"program=10parmak" in r.read(200)
+    except OSError:
+        return False
+
+
+def birlestir(eski, yeni):
+    """NAS'ın paket listesindeki öteki paketler kalır, yalnız bizim kaydımız yenilenir."""
+    bloklar = [b.strip("\n") for b in eski.replace("\r", "").split("\n\n") if b.strip()]
+    bloklar = [b for b in bloklar if f"Package: {AD}" not in b.split("\n")]
+    return "\n\n".join(bloklar + [yeni.strip()]) + "\n\n"
+
+
+def durum(z):
+    r = z.execute_one(f'zy-pkgs query "{AD}"', timeout=20)
+    return r["rows"][0] if r["rows"] else {}
+
+
+def main():
+    klasor = Path(sys.argv[1])
+    kaldir = "--kaldir" in sys.argv
+    sys.path.insert(0, str(klasor / "app"))
+    import server as nas
+
+    if acik(nas.DEFAULT_HOST, 80):
+        host, ftp, web = nas.DEFAULT_HOST, 21, None
+    elif acik(nas.REMOTE_HOST, 42121) and acik(nas.REMOTE_HOST, nas.DEFAULT_WEB_PORT):
+        host, ftp, web = nas.REMOTE_HOST, 42121, nas.DEFAULT_WEB_PORT
+    else:
+        raise SystemExit("NAS'a ulaşılamadı. NAS açık mı, bu bilgisayar internete bağlı mı?")
+    yaz(f"NAS bulundu: {'aynı ağda' if web is None else 'internet üzerinden (şifreli)'}")
+    parola = getpass.getpass("NAS yönetici (admin) parolasını yazıp Enter'a basın (yazarken görünmez): ")
+    z = nas.ZySHClient(host, "admin", parola, web)
+    if not z.ensure_login():
+        raise SystemExit("NAS girişi kabul edilmedi. Parolayı denetleyip yeniden deneyin.")
+    if z.default_password_warning:
+        yaz("DİKKAT: NAS hâlâ fabrika parolasında. Bunu değiştirmeden NAS'ı internete açık tutmayın.")
+    surum = z.execute_one("show system fwversion", timeout=20)["rows"]
+    yaz(f"NAS yazılımı: {surum}")
+
+    if kaldir:
+        sonuc = z.execute_one(f'zy-pkgs disable "{AD}"', timeout=60)
+        yaz(f"Kapatılıyor: {sonuc}")
+        yaz("Sunucu kapatıldı. Paketi silmek için NAS panelinde Package Management > Uninstall yeterlidir.")
+        return
+
+    paket = next(BURASI.glob(f"{AD}_*.zpkg"))
+    s = nas.FTPSession(host, ftp, "admin", parola, web_port=web)
+    f = s.open_transfer_client()
+    try:
+        try:
+            f.mkd(DEPO)
+        except ftplib.error_perm:
+            pass
+        f.cwd(DEPO)
+        adlar = [n.rsplit("/", 1)[-1] for n in f.nlst()]
+        yaz(f"Paket klasörü: {adlar}")
+        eski = io.BytesIO()
+        if "ZYPKGS" in adlar:
+            f.retrbinary("RETR ZYPKGS", eski.write)
+            (BURASI / f"ZYPKGS-yedek-{int(time.time())}.txt").write_bytes(eski.getvalue())
+        yeni = birlestir(eski.getvalue().decode("latin-1"), (BURASI / "ZYPKGS").read_text("latin-1"))
+        with paket.open("rb") as p:
+            f.storbinary(f"STOR {paket.name}", p)
+        f.storbinary("STOR ZYPKGS", io.BytesIO(yeni.encode("latin-1")))
+        # Bu dosya varken NAS listeyi internetten indirip bizimkinin üstüne yazmaz (ZyXEL'in kendi paketleri de böyle kurulur)
+        if "NO_UPDATE" not in adlar:
+            f.storbinary("STOR NO_UPDATE", io.BytesIO(b""))
+        f.voidcmd("TYPE I")
+        if f.size(paket.name) != paket.stat().st_size:
+            raise SystemExit("Paket NAS'a eksik kopyalandı. Yeniden deneyin.")
+    finally:
+        f.close()
+        s.close()
+    yaz("Paket NAS'a kopyalandı.")
+
+    # Panelin kendi komutları: listeyi yenile, kur ve etkinleştir
+    yaz(f"Liste: {z.execute_one('zy-pkgs update-list start', timeout=60)}")
+    for _ in range(20):
+        time.sleep(3)
+        d = durum(z)
+        if d:
+            break
+    yaz(f"Listede: {d}")
+    if not d:
+        raise SystemExit("Paket NAS listesinde görünmedi. Günlüğe bakılacak.")
+    sonuc = z.execute_one(f'zy-pkgs install "{AD}" enable', timeout=60)
+    yaz(f"Kurulum: {sonuc}")
+    for _ in range(40):
+        time.sleep(3)
+        d = durum(z)
+        if d.get("_status") == "Enabled" or d.get("_errMsg"):
+            break
+    yaz(f"Durum: {d}")
+    time.sleep(3)
+    ic = web is None and sunucu_yanit(host)
+    dis = sunucu_yanit(nas.REMOTE_HOST)
+    yaz(f"Sunucu yanıtı: aynı ağdan {'EVET' if ic else 'denenmedi' if web else 'HAYIR'}, internet adresinden {'EVET' if dis else 'HAYIR'}")
+    if dis:
+        yaz("BİTTİ: sunucu internetten de yanıt veriyor.")
+    elif ic:
+        yaz(f"Sunucu çalışıyor. Kalan tek adım modemde {KAPI} yönlendirmesi.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except SystemExit as e:
+        if e.code:
+            yaz(f"DURDU: {e.code}")
+    except Exception as e:
+        yaz(f"HATA: {type(e).__name__}: {e}")
+        with GUNLUK.open("a", encoding="utf-8") as g:
+            traceback.print_exc(file=g)

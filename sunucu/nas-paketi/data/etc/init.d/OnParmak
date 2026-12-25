@@ -1,0 +1,45 @@
+#!/bin/sh
+# 10 Parmak internet oyun sunucusu: ZyXEL NSA paket betigi (busybox sh)
+PKG=OnParmak
+KOK=/usr/local/zy-pkgs
+PROG=$KOK/bin/onparmak-sunucu
+AYAR=$KOK/etc/$PKG
+ACIK=$AYAR/acik          # varsa paket etkin
+PID=/var/run/onparmak.pid
+KAYIT=/tmp/onparmak.log  # bellekte, kucuk tutulur
+KAPI=47811
+
+calisiyor() { [ -f $PID ] && kill -0 "`cat $PID`" 2>/dev/null; }
+
+baslat() {
+  calisiyor && return 0
+  mkdir -p $AYAR/kafes && chmod 555 $AYAR/kafes || return 1
+  # Sunucu kapanirsa 15 saniye sonra yeniden acilir. Ciktilar ayrilir ki NAS'in acilisi beklemesin.
+  (
+    trap 'kill $C 2>/dev/null; exit 0' TERM INT
+    while [ -f $ACIK ]; do
+      $PROG -adres :$KAPI -kafes $AYAR/kafes >$KAYIT 2>&1 &
+      C=$!
+      wait $C
+      sleep 15 &
+      C=$!
+      wait $C
+    done
+  ) </dev/null >/dev/null 2>&1 &
+  echo $! >$PID
+}
+
+durdur() {
+  calisiyor && kill "`cat $PID`" 2>/dev/null
+  rm -f $PID
+}
+
+case "$1" in
+  getlink)  echo "" ;;
+  status)   if [ -f $ACIK ]; then echo "Enabled"; else echo "Disabled"; fi ;;
+  startup)  [ -f $ACIK ] && baslat ;;
+  shutdown) durdur ;;
+  enable)   mkdir -p $AYAR; : >$ACIK; baslat ;;
+  disable)  rm -f $ACIK; durdur ;;
+esac
+exit 0

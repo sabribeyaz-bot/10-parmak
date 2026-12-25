@@ -65,6 +65,7 @@
     <symbol id="i-g-hunt" viewBox="0 0 40 40"><circle cx="20" cy="20" r="13" fill="#ffe58a" stroke="#a86a06" stroke-width="2"/><path d="M20 3v8M20 29v8M3 20h8M29 20h8" stroke="#c5120a" stroke-width="2.4"/><text x="20" y="26" text-anchor="middle" font-family="Verdana, sans-serif" font-size="16" fill="#111">Ğ</text></symbol>
     <symbol id="i-g-balloon" viewBox="0 0 40 40"><path d="M26 25q-3 5 0 11M14 21q3 7 0 14" fill="none" stroke="#555"/><ellipse cx="26" cy="15" rx="9" ry="10.5" fill="url(#g-blue)"/><ellipse cx="14" cy="12" rx="8.5" ry="10" fill="url(#g-red)"/><ellipse cx="11" cy="8" rx="2.2" ry="3" fill="#fff" opacity=".7"/></symbol>
     <symbol id="i-g-wall" viewBox="0 0 40 40"><path d="M3 6h17l-2 5 3 5h16v19H3z" fill="#c9bba5"/><g fill="#a8482f"><path d="M4 7h8v6H4zM4 21h8v6H4zM14 21h12v6H14zM28 21h8v6h-8z"/><path d="M4 14h4v6H4zM10 14h10v6H10zM4 28h4v6H4zM22 28h12v6H22z" fill="#bd5a3a"/><path d="M14 7h4l-1 4 1 2h-4zM22 17h12v3H22zM10 28h10v6H10z" fill="#8c3a2a"/></g><path d="M25 5l6 2-2 5-5-2zM33 11l4 1-2 3-3-1z" fill="#bd5a3a"/><path d="M22 12l3 1-1 2-3-1zM35 5l2 2-2 1z" fill="#8c3a2a"/></symbol>
+    <symbol id="i-g-net" viewBox="0 0 40 40"><circle cx="20" cy="20" r="15" fill="#1f7fe0" stroke="#0b3f86" stroke-width="1.2"/><path d="M20 5c-9 8-9 22 0 30M20 5c9 8 9 22 0 30M5.6 16h28.8M5.6 24h28.8M20 5v30" fill="none" stroke="#d6eaff" stroke-width="1.6"/><circle cx="8" cy="31" r="5" fill="#34d399" stroke="#04603f"/><circle cx="32" cy="9" r="5" fill="#ffc531" stroke="#a86a06"/></symbol>
     <symbol id="i-g-cup" viewBox="0 0 40 40"><path d="M9 9H4c0 8 3 12 9 12M31 9h5c0 8-3 12-9 12" fill="none" stroke="#e79a12" stroke-width="3"/><path d="M10 5h20c0 13-3 20-10 21C13 25 10 18 10 5z" fill="#ffc531" stroke="#a86a06"/><path d="M13 8c0 8 2 12 5 14" fill="none" stroke="#fff3c0" stroke-width="2"/><path d="M18 25h4l1 6h-6z" fill="#e79a12"/><rect x="11" y="31" width="18" height="5" rx="1.5" fill="#7a4a12"/></symbol>
     <symbol id="i-g-mix" viewBox="0 0 40 40"><path d="M4 12h7l14 16h5M4 28h7l4-5M21 16l4-4h5" fill="none" stroke="#10971a" stroke-width="3.6"/><path d="M29 6l8 6-8 6zM29 22l8 6-8 6z" fill="#10971a"/></symbol>
   </svg>
@@ -74,14 +75,14 @@
     <svg class="bg-keyboard" viewBox="0 0 520 600" aria-hidden="true"></svg>
     <canvas class="splash-beam" id="splash-beam" width="1920" height="1080" aria-hidden="true"></canvas>
     <div class="logo splash-logo"><span class="logo-word">10 PARMAK KLAVYE</span></div>
-    <span class="splash-ver">Sürüm 2.9</span>
+    <span class="splash-ver">Sürüm 3.0</span>
     <button class="splash-go" id="splash-go">Geçmek için tıklayın</button>
   </section>
 
   <!-- ===== Kullanıcı seçimi ===== -->
   <section id="screen-users" class="screen">
     <svg class="bg-keyboard" viewBox="0 0 520 600" aria-hidden="true"></svg>
-    <div class="logo users-logo"><span class="logo-grid"></span><span class="logo-word">10 PARMAK</span><span class="logo-sub">on parmak klavye • Sürüm 2.9</span></div>
+    <div class="logo users-logo"><span class="logo-grid"></span><span class="logo-word">10 PARMAK</span><span class="logo-sub">on parmak klavye • Sürüm 3.0</span></div>
     <header class="toolbar">
       <button class="tb img-tb" data-act="user-add" title="Kullanıcı ekle"><img src="img/tb_add.png" alt="Kullanıcı ekle"><span class="lbl">Ekle</span></button>
       <button class="tb img-tb" data-act="user-del" title="Kullanıcı sil"><img src="img/tb_del.png" alt="Kullanıcı sil"><span class="lbl">Sil</span></button>
@@ -193,8 +194,9 @@
       <div id="games-grid"></div>
       <div id="games-top">
         <button type="button" id="daily-open" class="gtop"><span class="gtop-i" id="daily-day"></span><span><b>Günlük görev</b><small id="daily-text"></small></span></button>
-        <button type="button" id="net-open" class="gtop"><span class="gtop-i"><svg><use href="#i-g-race"/></svg></span><span><b>Ağda oyna</b><small>Aynı ağda 2-4 kişi: yarışlar, piyano düellosu, birlikte zombi savunması</small></span></button>
-        <button type="button" id="cup-open" class="gtop"><span class="gtop-i"><svg><use href="#i-g-cup"/></svg></span><span><b>Turnuva</b><small>Bilgisayara karşı ya da ağda beş oyun, toplam puanla şampiyon belli olur</small></span></button>
+        <button type="button" id="net-open" class="gtop"><span class="gtop-i"><svg><use href="#i-g-race"/></svg></span><span><b>Ağda oyna</b><small>Aynı evde ya da iş yerinde 2-4 bilgisayar</small></span></button>
+        <button type="button" id="inet-open" class="gtop"><span class="gtop-i"><svg><use href="#i-g-net"/></svg></span><span><b>İnternette oyna</b><small>Uzaktaki arkadaşlarınızla, davet koduyla</small></span></button>
+        <button type="button" id="cup-open" class="gtop"><span class="gtop-i"><svg><use href="#i-g-cup"/></svg></span><span><b>Turnuva</b><small>Beş oyun, toplam puanla şampiyon belli olur</small></span></button>
       </div>
       <div class="gopts">
         <span>Kelimeler:
@@ -328,6 +330,7 @@
 <script src="js/sahneler.js"></script>
 <script src="js/yenioyunlar.js"></script>
 <script src="js/gunluk.js"></script>
+<script src="js/internet.js"></script>
 <script src="js/agyaris.js"></script>
 <script src="js/kayit.js"></script>
 <script src="js/sarkilar.js"></script>

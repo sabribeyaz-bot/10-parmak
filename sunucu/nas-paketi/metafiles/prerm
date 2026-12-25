@@ -1,0 +1,4 @@
+#!/bin/sh
+/usr/local/zy-pkgs/etc/init.d/OnParmak disable
+rm -rf /usr/local/zy-pkgs/etc/OnParmak
+exit 0

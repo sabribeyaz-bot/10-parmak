@@ -1,0 +1,4 @@
+#!/bin/sh
+chmod 755 /usr/local/zy-pkgs/bin/onparmak-sunucu /usr/local/zy-pkgs/etc/init.d/OnParmak
+/usr/local/zy-pkgs/etc/init.d/OnParmak enable
+exit 0
