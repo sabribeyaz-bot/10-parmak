@@ -1,12 +1,14 @@
 #!/bin/sh
 # 10 Parmak internet oyun sunucusu: ZyXEL NSA paket betigi (busybox sh)
 PKG=OnParmak
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin:$PATH
 KOK=/usr/local/zy-pkgs
 PROG=$KOK/bin/onparmak-sunucu
 AYAR=$KOK/etc/$PKG
 ACIK=$AYAR/acik          # varsa paket etkin
 PID=/var/run/onparmak.pid
 KAYIT=/tmp/onparmak.log  # bellekte, kucuk tutulur
+DURUM=/i-data/md0/admin/zy-pkgs/onparmak-durum.txt
 KAPI=50010               # NAS'in FTP veri kapilarindan (50000-50010) sonuncusu: modemde zaten yonlendirilmis.
                          # pure-ftpd dolu kapiyi atlar, otekileri kullanir.
 
@@ -15,19 +17,36 @@ calisiyor() { [ -f $PID ] && kill -0 "`cat $PID`" 2>/dev/null; }
 baslat() {
   calisiyor && return 0
   mkdir -p $AYAR/kafes && chmod 555 $AYAR/kafes || return 1
-  # Sunucu kapanirsa 15 saniye sonra yeniden acilir. Ciktilar ayrilir ki NAS'in acilisi beklemesin.
-  (
-    trap 'kill $C 2>/dev/null; exit 0' TERM INT
-    while [ -f $ACIK ]; do
-      $PROG -adres :$KAPI -kafes $AYAR/kafes >$KAYIT 2>&1 &
-      C=$!
-      wait $C
-      sleep 15 &
-      C=$!
-      wait $C
-    done
-  ) </dev/null >/dev/null 2>&1 &
-  echo $! >$PID
+  # Ayri oturumda acilir: paketi kuran servis kapaninca sunucu da kapanmasin, NAS'in acilisi beklemesin.
+  setsid $KOK/etc/init.d/$PKG nobet </dev/null >/dev/null 2>&1 &
+  sleep 2
+}
+
+# Sunucu kapanirsa 15 saniye sonra yeniden acilir
+nobet() {
+  calisiyor && return
+  echo $$ >$PID
+  trap 'kill $C 2>/dev/null; exit 0' TERM INT
+  while [ -f $ACIK ]; do
+    $PROG -adres :$KAPI -kafes $AYAR/kafes >$KAYIT 2>&1 &
+    C=$!
+    ( sleep 4; durum_yaz ) &
+    wait $C
+    echo "sunucu kapandi, cikis kodu $?" >>$KAYIT
+    durum_yaz
+    sleep 15 &
+    C=$!
+    wait $C
+  done
+}
+
+# Sorun olursa nedeni gorulsun diye kisa durum; yalniz yoneticinin paket klasorune yazilir
+durum_yaz() {
+  {
+    date; uname -a; cat $KAYIT; ls -l $PROG
+    ps | grep onparmak | grep -v grep
+    netstat -ltn; head -n 4 /proc/meminfo
+  } >$DURUM 2>&1
 }
 
 durdur() {
@@ -41,6 +60,7 @@ case "$1" in
   startup)  [ -f $ACIK ] && baslat ;;
   shutdown) durdur ;;
   enable)   mkdir -p $AYAR; : >$ACIK; baslat ;;
+  nobet)    nobet ;;
   disable)  rm -f $ACIK; durdur ;;
 esac
 exit 0
