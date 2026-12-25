@@ -70,7 +70,7 @@
   function num(v, a, b) { v = +v; return v >= a && v <= b ? v : a; }
   function cleanPlayer(d) {
     if (!d || typeof d !== 'object') return null;
-    return { n: String(d.n || 'Oyuncu').slice(0, 20), i: num(d.i, 0, 5000), e: num(d.e, 0, 99999), f: num(d.f, 0, 36e5), rn: num(d.rn, 0, 1e6), v: num(d.v, 0, 99), c: /^([0-9a-z]{6})*$/.test(d.c || '') ? String(d.c || '').slice(0, 480) : '', t: num(d.t, 0, 99), s: num(d.s, 0, 99999), w: num(d.w, 0, 99), b: Array.isArray(d.b) ? d.b.slice(0, 16).map(function (v) { return Math.round(num(v, 0, 100)); }) : [], kb: String(d.kb || '').slice(0, 2) };
+    return { u: /^[0-9a-z]{10}$/.test(d.u) ? d.u : '', n: String(d.n || 'Oyuncu').slice(0, 20), i: num(d.i, 0, 5000), e: num(d.e, 0, 99999), f: num(d.f, 0, 36e5), rn: num(d.rn, 0, 1e6), v: num(d.v, 0, 99), c: /^([0-9a-z]{6})*$/.test(d.c || '') ? String(d.c || '').slice(0, 480) : '', t: num(d.t, 0, 99), s: num(d.s, 0, 99999), w: num(d.w, 0, 99), b: Array.isArray(d.b) ? d.b.slice(0, 16).map(function (v) { return Math.round(num(v, 0, 100)); }) : [], kb: String(d.kb || '').slice(0, 2) };
   }
   function cleanMeta(m) {
     if (!m || ['oda', 'yaris', 'sonuc'].indexOf(m.st) < 0) return null;
@@ -88,7 +88,7 @@
   function enter(host, ip, net) {
     var u = APP.user();
     R = { host: host, ip: ip, net: net || null, id: net ? net.id : rid(10), key: net ? net.key : rid(20), off: 0, rtt: [], fails: 0, players: {}, rn: 0, race: null, joined: host,
-      my: { n: u.name.slice(0, 20), i: 0, e: 0, f: 0, rn: 0, b: [], c: '', t: 0, v: VER, kb: u.layout === 'f' ? 'F' : 'Q' },
+      my: { u: net ? APP.ODALAR.me() : '', n: u.name.slice(0, 20), i: 0, e: 0, f: 0, rn: 0, b: [], c: '', t: 0, v: VER, kb: u.layout === 'f' ? 'F' : 'Q' },
       meta: host ? { st: 'oda', g: 'yaris', cup: wantCup ? { i: 0, p: {} } : null, rn: 0, n: K.reached(), len: 240, song: 'yildiz', text: '', at: 0, sh: 0, ids: [], res: [] } : null };
     schedule(0);
   }
@@ -120,7 +120,7 @@
       if (o.err) { fail(o.err[0] === 'yok' && !R.joined ? 'odayok' : o.err[0]); return; }
       R.rtt.push({ r: o.t1 - o.t0, o: +o.now[0] - (o.t0 + o.t1) / 2 }); if (R.rtt.length > 30) R.rtt.shift();
       R.off = R.rtt.reduce(function (a, b) { return b.r < a.r ? b : a; }).o;
-      if (!R.joined) APP.INTERNET.server(R.net.server);
+      if (!R.joined) { if (!APP.INTERNET.server()) APP.INTERNET.server(R.net.server); APP.ODALAR.add(R.net.room, R.net.server); }
       R.fails = 0; R.joined = true; R.players = {};
       o.players.forEach(function (p) { var c = cleanPlayer(p[1]); if (c) R.players[p[0]] = c; });
       if (!R.host) R.meta = cleanMeta(o.metaObj) || R.meta;
@@ -132,7 +132,15 @@
     R.fails++;
     var fatal = code === 'yok' || code === 'dolu' || code === 'basladi' || code === 'adres' || code === 'odayok';
     if (!fatal && R.fails < (R.joined ? (R.net ? 12 : 5) : 2)) { schedule(R.net && code === 'yavas' ? 2000 : 500); return; }
-    var msg = R.net && R.host && code === 'yok' ? 'Sunucudaki oda kapandı. Yeni bir oda kurun.' : code === 'ulasilamadi' && R.joined ? 'Yarışı kuran kişi yarışı kapattı ya da bağlantı koptu.' : ERR[code] || 'Ağ yardımcısıyla bağlantı kesildi. Programı kapatıp masaüstündeki kısayoldan yeniden açın.';
+    var net = R.net;
+    // Odayı açan ayrıldı: oda kalıcıdır, bekleyenlerden biri yeniden açar, ötekiler ona katılır
+    if (net && code === 'yok' && visible()) { R = null; clearTimeout(timer); clearTimeout(cupTimer); connectRoom(true, net.room, net.server); return; }
+    if (net && code === 'odayok') {
+      R = null; clearTimeout(timer); home();
+      APP.confirm('Bu odada şu an kimse yok. Kod doğruysa oda listenize eklensin mi? Arkadaşınız girince görürsünüz.<br><br>Kod: <b>' + APP.INTERNET.show(net.room, net.server) + '</b>', 'ℹ️', '', '✓ Odayı ekle').then(function (ok) { if (ok && !R && visible()) connectRoom(true, net.room, net.server); });
+      return;
+    }
+    var msg = net && code === 'yok' ? 'Odayı açan kişi oyundan ayrıldı. Oda duruyor, “Odaya gir” ile yeniden girebilirsiniz.' : code === 'ulasilamadi' && R.joined ? 'Yarışı kuran kişi yarışı kapattı ya da bağlantı koptu.' : ERR[code] || 'Ağ yardımcısıyla bağlantı kesildi. Programı kapatıp masaüstündeki kısayoldan yeniden açın.';
     R = null; clearTimeout(timer); clearTimeout(cupTimer); K.close(); $('#net-over').classList.add('hidden'); home(); APP.alert(msg);
   }
   function leave() {
@@ -510,29 +518,55 @@
     var I = APP.INTERNET, body = $('#net-body'), srv = I.server(); searchNo++;
     K.view('net-lobby'); $('#net-title').textContent = lobbyTitle(); $('#net-user').textContent = APP.user().name; shownKey = ''; body.className = '';
     if (!I.ok) { body.className = 'wide'; body.innerHTML = '<div class="np"><h4>Bu tarayıcıda açılamıyor</h4><p>İnternette oynamak için programı güncel Edge ya da Chrome ile açın.</p></div>'; return; }
-    body.innerHTML = '<div class="np"><h4>Oda kur</h4><p>Bir kişi odayı kurar ve çıkan davet kodunu arkadaşlarına gönderir. Başka evlerden, başka şehirlerden 2-4 kişi birlikte oynar.</p>' +
-      (srv ? '<button class="txtbtn big go" id="inet-host">Oda kur</button><p style="margin-top:auto"><small>Oyun sunucusu: <span class="naddr" style="font-size:12px">' + esc(srv) + '</span></small></p><div class="nrow"><button class="txtbtn" id="inet-change">Sunucuyu değiştir</button></div>' :
-        '<p>Bu bilgisayarda oda kurmak için bir kez oyun sunucusunun adresini yazın. Yalnızca katılacaksanız gerekmez, davet kodu yeter.</p><div class="nrow"><input type="text" id="inet-srv" maxlength="21" size="22" placeholder="Örnek: 203.0.113.5:47811" aria-label="Oyun sunucusunun adresi"><button class="txtbtn" id="inet-save">Kaydet</button></div>') + '</div>' +
-      '<div class="np"><h4>Odaya katıl</h4><p>Arkadaşınızın gönderdiği davet kodunu yapıştırın ya da yazın. Büyük küçük harf ve çizgiler fark etmez.</p>' +
+    var rooms = APP.ODALAR.list();
+    var srvForm = '<p>Bu bilgisayarda oda kurmak için bir kez oyun sunucusunun adresini yazın. Yalnızca katılacaksanız gerekmez, davet kodu yeter.</p><div class="nrow"><input type="text" id="inet-srv" maxlength="21" size="22" placeholder="Örnek: 203.0.113.5:47811" aria-label="Oyun sunucusunun adresi"><button class="txtbtn" id="inet-save">Kaydet</button></div>';
+    var srvLine = srv ? '<div class="nrow"><small>Oyun sunucusu: <span class="naddr" style="font-size:12px">' + esc(srv) + '</span></small><button class="txtbtn" id="inet-change">Değiştir</button></div>' : '';
+    body.innerHTML = '<div class="np inet-left">' + (rooms.length ? '<h4>' + (rooms.length > 1 ? 'Odalarınız' : 'Odanız') + '</h4><p>Oda hep durur, yeniden kurmanız gerekmez. Kodu bir kez giren arkadaşlarınız burada görünür.</p>' + rooms.map(function (r, i) {
+      return '<div class="froom"><div class="fpeople" data-fr="' + i + '"></div><div class="nrow"><button class="txtbtn big go" data-enter="' + i + '">Odaya gir</button><button class="txtbtn" data-copy="' + i + '">Davet kodunu kopyala</button><button class="txtbtn" data-drop="' + i + '">Kaldır</button></div><small>Kod: <span class="naddr" style="font-size:12px">' + I.show(r.room, r.server) + '</span></small></div>'; }).join('') :
+      '<h4>Oda kur</h4><p>Odayı bir kez kurup davet kodunu arkadaşlarınıza gönderin. Kodu bir kez giren kişi hep listenizde kalır, sonra kod gerekmez. Bir odada 2-4 kişi oynar.</p>' + (srv ? '<button class="txtbtn big go" id="inet-host">Oda kur</button><div style="margin-top:auto">' + srvLine + '</div>' : srvForm)) + '</div>' +
+      '<div class="np"><h4>' + (rooms.length ? 'Başka bir odaya katıl' : 'Odaya katıl') + '</h4><p>Arkadaşınızın gönderdiği davet kodunu yapıştırın ya da yazın. Bunu yalnız bir kez yaparsınız.</p>' +
       '<div class="nrow"><input type="text" id="inet-code" maxlength="60" size="26" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXXX-XXXXX" aria-label="Davet kodu"><button class="txtbtn" id="inet-join">Katıl</button></div>' +
-      '<p style="margin-top:auto"><small>Adınız ve yarış bilgileri davet koduyla şifrelenir; kodu bilmeyen okuyamaz. Kodu yalnızca birlikte oynayacağınız kişilere gönderin.</small></p></div>';
+      (rooms.length && srv ? '<div class="nrow"><button class="txtbtn" id="inet-host">Yeni oda kur</button></div>' : '') +
+      '<p style="margin-top:auto"><small>Adınız ve yarış bilgileri davet koduyla şifrelenir; kodu bilmeyen okuyamaz. Program açıkken odadaki arkadaşlarınız sizi açık görür. İstemezseniz odayı kaldırın.</small></p>' + (rooms.length ? srvLine : '') + '</div>';
     var on = function (id, f) { var e = $(id); if (e) e.addEventListener('click', f); }, enterKey = function (id, f) { var e = $(id); if (e) e.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') f(); }); };
+    var each = function (name, f) { $$('#net-body [data-' + name + ']').forEach(function (b) { b.addEventListener('click', function () { f(rooms[+b.getAttribute('data-' + name)]); }); }); };
     function saveServer() {
       var s = I.cleanServer($('#inet-srv').value); if (!s) { APP.toast('Adres geçerli değil. Örnek: 203.0.113.5:47811', 3000); return; }
       waiting('Sunucu deneniyor…'); I.hello(s).then(function () { I.server(s); }, function () { APP.alert(ERR.sunucu); }).then(function () { if (inet && !R && visible()) inetHome(); });
     }
-    function joinCode() { var c = I.parse($('#inet-code').value); if (c.err) { APP.toast(ERR[c.err], 4000); return; } connectRoom(false, c.room, c.server); }
+    function joinCode() { var c = I.parse($('#inet-code').value); if (c.err) { APP.toast(ERR[c.err], 4000); return; } connectRoom(rooms.some(function (r) { return r.room === c.room; }), c.room, c.server); }
+    each('enter', function (r) { connectRoom(true, r.room, r.server); }); each('copy', function (r) { copyCode(r.room, r.server); });
+    each('drop', function (r) { APP.confirm('Bu oda listenizden kaldırılsın mı? Yeniden girmek için davet kodu gerekir. Arkadaşlarınızın listesinde oda kalır.').then(function (ok) { if (ok) { APP.ODALAR.remove(r.room); if (inet && !R && visible()) inetHome(); } }); });
     on('#inet-host', function () { connectRoom(true, I.newRoom(), srv); }); on('#inet-save', saveServer); enterKey('#inet-srv', saveServer); on('#inet-join', joinCode); enterKey('#inet-code', joinCode);
-    on('#inet-change', function () { APP.confirm('Kayıtlı sunucu adresi silinsin mi? Yeni adresi sonra yazabilirsiniz.').then(function (ok) { if (ok) { I.forget(); inetHome(); } }); });
+    on('#inet-change', function () { APP.confirm('Kayıtlı sunucu adresi silinsin mi? Yeni adresi sonra yazabilirsiniz. Odalarınız kalır.').then(function (ok) { if (ok) { I.forget(); inetHome(); } }); });
+    friends();
   }
+  function copyCode(room, srv) {
+    navigator.clipboard.writeText(APP.INTERNET.show(room, srv)).then(function () { APP.toast('Davet kodu kopyalandı.', 2000); }, function () { APP.toast('Kopyalanamadı. Kodu seçip Ctrl+C ile kopyalayın.', 3000); });
+  }
+  var DURUM = { oda: 'odada bekliyor', oyun: 'oyunda', acik: 'programı açık', '': 'kapalı' };
+  // Arkadaş listesi ve Oyunlar sayfasındaki düğme, "kim var" bilgisi geldikçe yenilenir
+  function friends() {
+    var rooms = APP.ODALAR.list(), wait = [];
+    rooms.forEach(function (r, i) {
+      var list = APP.ODALAR.people(r.room), box = $('#net-body [data-fr="' + i + '"]');
+      list.forEach(function (p) { if (p.s === 'oda') wait.push(p.n); });
+      if (box) box.innerHTML = list.length ? list.map(function (p) { return '<div class="friend' + (p.s ? ' on' : '') + '"><i></i><b>' + esc(p.n) + '</b><small>' + (p.s ? DURUM[p.s] : 'kapalı, son: ' + APP.fmtDate(p.son)) + '</small></div>'; }).join('') : '<small>Henüz kimse katılmadı. Davet kodunu arkadaşınıza gönderin.</small>';
+    });
+    $('#inet-open small').textContent = wait.length ? wait.join(', ') + ' odada bekliyor' : 'Uzaktaki arkadaşlarınızla';
+    if (R && R.net && visible()) renderRoom();
+  }
+  // asHost: odayı aç, açıksa katıl (kayıtlı ya da yeni oda). Değilse yalnız katıl (elle yazılan kod).
   function connectRoom(asHost, room, srv) {
-    var no = ++searchNo, id = rid(10), key = rid(20), net = APP.INTERNET.connect(room, srv, id, key); net.id = id; net.key = key;
-    waiting(asHost ? 'Oda kuruluyor…' : 'Odaya bağlanılıyor…');
+    if (APP.ODALAR.full(room)) { APP.toast('Listenizde en çok 3 oda durabilir. Önce kullanmadığınız bir odayı kaldırın.', 4000); return; }
+    var no = ++searchNo, id = rid(10), key = rid(20), net = APP.INTERNET.connect(room, srv, id, key); net.id = id; net.key = key; inet = true;
+    waiting('Odaya bağlanılıyor…');
     if (!asHost) { enter(false, null, net); return; }
     net.create().then(function (o) {
-      if (no !== searchNo || R || !visible()) { net.bye(); return; }
-      if (o.err) { inetHome(); APP.alert(ERR[o.err[0]] || 'Oda kurulamadı.'); return; }
-      enter(true, null, net);
+      if (no !== searchNo || R || !visible()) { if (!o.err) net.bye(); return; }
+      if (o.err && o.err[0] !== 'var') { inetHome(); APP.alert(ERR[o.err[0]] || 'Oda açılamadı.'); return; }
+      if (!o.err) APP.ODALAR.add(room, srv);
+      enter(!o.err, null, net);
     }).catch(function () { if (no === searchNo && visible()) { inetHome(); APP.alert(ERR.sunucu); } });
   }
   function home() {
@@ -591,11 +625,12 @@
   }
   function renderRoom() {
     var m = R.meta; if (!m) return;
-    var ids = Object.keys(R.players), key = JSON.stringify([ids.map(function (i) { return R.players[i].n + R.players[i].kb + R.players[i].v; }), m.st, m.g, m.n, m.len, m.song, m.cup, R.host]);
+    var here = Object.keys(R.players).map(function (i) { return R.players[i].u; }), away = R.net ? APP.ODALAR.people(R.net.room).filter(function (p) { return here.indexOf(p.id) < 0; }).map(function (p) { return [p.n, p.s]; }) : [];
+    var ids = Object.keys(R.players), key = JSON.stringify([ids.map(function (i) { return R.players[i].n + R.players[i].kb + R.players[i].v; }), m.st, m.g, m.n, m.len, m.song, m.cup, R.host, away]);
     if (key === shownKey) return; shownKey = key;
     var seats = ''; for (var i = 0; i < MAX; i++) {
       var p = R.players[ids[i]];
-      seats += p ? '<div class="nseat"><i style="background:' + COLORS[i][1] + '"></i><b>' + esc(p.n) + '</b>' + (ids[i] === R.id ? ' (siz)' : '') + '<small>' + esc(p.kb) + ' klavye</small></div>' : '<div class="nseat empty"><i></i>Boş yer</div>';
+      seats += p ? '<div class="nseat"><i style="background:' + COLORS[i][1] + '"></i><b>' + esc(p.n) + '</b>' + (ids[i] === R.id ? ' (siz)' : '') + '<small>' + esc(p.kb) + ' klavye</small></div>' : '<div class="nseat empty"><i></i>' + (away[i - ids.length] ? esc(away[i - ids.length][0]) + '<small>' + DURUM[away[i - ids.length][1]] + '</small>' : 'Boş yer') + '</div>';
     }
     var busy = m.st !== 'oda', lens = Object.keys(LENS), size = function (l) { return LENS[l] + ' (' + (piano(m.g) ? 'yaklaşık ' + APP.PIYANO_AG.sure[l] + ' sn' : m.g === 'duvar' ? BRICKS[l] + ' tuğla' : catching(m.g) ? counts(m.g)[l] + ' ' + whatOf(m.g) : l + ' harf') + ')'; }, sizeName = piano(m.g) ? 'Parça: ' : m.g === 'duvar' ? 'Duvar: ' : catching(m.g) ? 'Yarış: ' : 'Metin: ';
     if (m.cup) { size = function (l) { return LENS[l]; }; sizeName = 'Tur uzunluğu: '; } else if (coop(m.g)) sizeName = 'Zombi: ';
@@ -607,15 +642,12 @@
       (song ? '' : ' Seviye: <input type="number" id="net-lv" min="1" max="99" value="' + m.n + '">') + '</div>' +
       '<div class="nrow">' + sizeName + lens.map(function (l) { return '<button class="txtbtn' + (+l === m.len ? ' on' : '') + '" data-len="' + l + '">' + size(l) + '</button>'; }).join('') + '</div>' +
       '<button class="txtbtn big go" id="net-go"' + (ids.length < 2 || late.length ? ' disabled' : '') + '>' + (m.cup ? 'Turnuvayı başlat' : coop(m.g) ? 'Oyunu başlat' : 'Yarışı başlat') + '</button><p>' + (late.length ? 'Bu oyun için şu oyuncularda da 10 Parmak ' + NAMES[needs(m)] + ' ya da yenisi kurulu olmalı: <b>' + esc(late.join(', ')) + '</b>' : ids.length < 2 ? 'Başlamak için en az bir kişi daha katılmalı.' : ids.length + ' kişi hazır.') + '</p>' +
-      (R.net ? '<div style="margin-top:auto"><small>Davet kodu (arkadaşınıza gönderin):</small><div class="nrow"><span class="naddr">' + APP.INTERNET.show(R.net.room, R.net.server) + '</span><button class="txtbtn" id="inet-copy">Kopyala</button></div></div>' : R.ips && R.ips.length ? '<p style="margin-top:auto"><small>Arkadaşınız listede bu yarışı göremezse şu adresi yazsın:</small><br><span class="naddr">' + esc(R.ips[0]) + '</span>' + (R.ips.length > 1 ? ' <small>ya da ' + R.ips.slice(1, 3).map(esc).join(', ') + '</small>' : '') + '</p>' : '') :
+      (R.net ? '<div style="margin-top:auto"><small>Davet kodu (yeni bir arkadaş için, bir kez girmesi yeter):</small><div class="nrow"><span class="naddr">' + APP.INTERNET.show(R.net.room, R.net.server) + '</span><button class="txtbtn" id="inet-copy">Kopyala</button></div></div>' : R.ips && R.ips.length ? '<p style="margin-top:auto"><small>Arkadaşınız listede bu yarışı göremezse şu adresi yazsın:</small><br><span class="naddr">' + esc(R.ips[0]) + '</span>' + (R.ips.length > 1 ? ' <small>ya da ' + R.ips.slice(1, 3).map(esc).join(', ') + '</small>' : '') + '</p>' : '') :
       '<h4>Yarış ayarları</h4><p>Oyun: <b>' + kindName + '</b><br>' + (song ? 'Şarkı: <b>' + esc(songName(m.song)) + '</b><br>Tempo: ' + tempo[APP.levelOf(m.n)] : K.levelName(m.n)) + (!m.cup && m.g === 'birlikte' ? '<br>1. ve 3. oyuncu ezgiyi, 2. ve 4. oyuncu eşliği çalar.' : '') + '<br>' + sizeName + size(m.len) + '</p><p>' + (busy ? 'Yarış sürüyor, bitince yeni yarışa katılırsınız.' : 'Yarışı kuran kişinin başlatması bekleniyor…') + '</p>';
     $('#net-body').className = '';
-    $('#net-body').innerHTML = '<div class="np"><h4>Yarışçılar (' + ids.length + ' / 4)</h4>' + seats + '<button class="txtbtn" id="net-leave" style="align-self:flex-start;margin-top:auto">' + (R.host ? 'Yarışı kapat' : 'Yarıştan ayrıl') + '</button></div><div class="np">' + right + '</div>';
+    $('#net-body').innerHTML = '<div class="np"><h4>Yarışçılar (' + ids.length + ' / 4)</h4>' + seats + '<button class="txtbtn" id="net-leave" style="align-self:flex-start;margin-top:auto">' + (R.net ? 'Odadan çık' : R.host ? 'Yarışı kapat' : 'Yarıştan ayrıl') + '</button></div><div class="np">' + right + '</div>';
     $('#net-leave').addEventListener('click', function () { leave(); home(); });
-    if ($('#inet-copy')) $('#inet-copy').addEventListener('click', function () {
-      var t = APP.INTERNET.show(R.net.room, R.net.server);
-      navigator.clipboard.writeText(t).then(function () { APP.toast('Davet kodu kopyalandı.', 2000); }, function () { APP.toast('Kopyalanamadı. Kodu seçip Ctrl+C ile kopyalayın.', 3000); });
-    });
+    if ($('#inet-copy')) $('#inet-copy').addEventListener('click', function () { copyCode(R.net.room, R.net.server); });
     if (!R.host) return;
     $('#net-go').addEventListener('click', begin);
     $$('#net-body [data-lv]').forEach(function (b) { b.addEventListener('click', function () { m.n = APP.LEVELS[b.getAttribute('data-lv')].from; renderRoom(); }); });
@@ -626,6 +658,8 @@
   }
 
   APP.NET = {
+    where: function (room) { return !(R && R.net && R.net.room === room) ? 'acik' : R.meta && R.meta.st === 'yaris' ? 'oyun' : 'oda'; },
+    friends: friends,
     toRoom: toRoom,
     esc: function () {
       if (R && R.race && R.race.shown) { toRoom(); return; }

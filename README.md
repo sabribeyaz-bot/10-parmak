@@ -6,9 +6,9 @@ Türkçe F ve Q klavye için on parmak yazma programı: dersler, oyunlar ve piya
 
 **Kurulum dosyası (Windows):** [Son sürüm sayfasından](https://github.com/sabribeyaz-bot/10-parmak/releases/latest) `10_Parmak_Kurulum_` ile başlayan exe'yi indirip çift tıklayın. Eski sürümün üstüne kurulur, kullanıcı kayıtları korunur, masaüstüne simge koyar. Ağda oynama da çalışır.
 
-**Kurmadan, tek dosya:** [10_Parmak_3.0_tek_dosya.html](10_Parmak_3.0_tek_dosya.html) sayfasını açın, sağ üstteki indirme düğmesine (Download raw file) basın, inen dosyaya çift tıklayın. Dersler, bütün oyunlar ve piyano çalışır. Aynı ağda oynama bu dosyada yoktur, internette oynama çalışır.
+**Kurmadan, tek dosya:** [10_Parmak_3.1_tek_dosya.html](10_Parmak_3.1_tek_dosya.html) sayfasını açın, sağ üstteki indirme düğmesine (Download raw file) basın, inen dosyaya çift tıklayın. Dersler, bütün oyunlar ve piyano çalışır. Aynı ağda oynama bu dosyada yoktur, internette oynama çalışır.
 
-**İnternette oynamak için:** Oyunlar sayfasında **İnternette oyna**'yı açın. Bir kişi oda kurup çıkan davet kodunu gönderir, 2-4 kişi kodla katılır. Oda kuracak kişinin kendi oyun sunucusu olmalıdır; sunucunun kaynağı ve kurulumu [sunucu](sunucu) klasöründedir.
+**İnternette oynamak için:** Oyunlar sayfasında **İnternette oyna**'yı açın. Bir kişi bir kez oda kurup çıkan davet kodunu gönderir, 2-4 kişi kodla katılır. Oda ve arkadaşlar listede kalır; kod yeniden istenmez, kimin programı açık görünür. Oda kuracak kişinin kendi oyun sunucusu olmalıdır; sunucunun kaynağı ve kurulumu [sunucu](sunucu) klasöründedir.
 
 **Ağda oynamak için:** Yeşil **Code** düğmesinden **Download ZIP** seçin, zip'i bir klasöre çıkarın, **10 Parmak.cmd** dosyasına çift tıklayın. Masaüstü kısayolu için **Masaustu kisayolu.cmd** dosyasını bir kez çalıştırın; eski sürümün kısayolunu da yeni sürüme çevirir. Masaüstündeki simgenin aynısı, program böyle açılınca görev çubuğunda da görünür, tek dosyalık sürüm tarayıcı sekmesinde açıldığı için orada tarayıcının simgesi kalır.
 

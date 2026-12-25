@@ -42,3 +42,12 @@
 .cup-steps .now { color: #fff; background: #4338ca; }
 .net-coop { color: var(--ok); font-weight: 700; }
 #net-body .nrow .txtbtn { padding-left: 9px; padding-right: 9px; }
+/* İnternette oyna: kalıcı odalar ve arkadaş listesi */
+.inet-left { overflow-y: auto; }
+.froom { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--bd2); border-radius: 10px; background: var(--inp); }
+.fpeople { display: flex; flex-direction: column; gap: 5px; }
+.friend { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--fg2); }
+.friend.on { color: var(--fg); }
+.friend i { flex: none; width: 11px; height: 11px; border-radius: 50%; border: 1px solid var(--bd2); background: transparent; }
+.friend.on i { border-color: #047857; background: #10b981; }
+.friend small { margin-left: auto; }
