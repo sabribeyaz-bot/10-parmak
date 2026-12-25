@@ -323,7 +323,9 @@ func main() {
 	kafes := flag.String("kafes", "", "root ise: bu boş klasöre kapan ve yetkileri bırak")
 	flag.Parse()
 	log.SetFlags(log.LstdFlags)
-	signal.Ignore(syscall.SIGHUP)
+	// NAS'ın çekirdeği (2.6.24) sinyal işleyicisinden dönerken programı düşürüyor (SIGILL). SIGPIPE'ın bu yüzden
+	// işleyicisi olmamalı; Go'nun kendi SIGURG'u da init.d/OnParmak içinde GODEBUG=asyncpreemptoff=1 ile kapalı.
+	signal.Ignore(syscall.SIGHUP, syscall.SIGPIPE)
 	l, err := net.Listen("tcp4", *adres)
 	if err != nil {
 		log.Fatal(err)

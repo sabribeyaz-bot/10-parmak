@@ -3,7 +3,7 @@
 # Go 1.17 gerekir: NAS'in cekirdegi 2.6.24, Go 1.18 en az 2.6.32 ister. Kullanim: GO=/yol/go1.17/bin/go ./derle.sh
 set -e
 cd "$(dirname "$0")"
-GO=${GO:-go}; SURUM=1; SERI=002
+GO=${GO:-go}; SURUM=1; SERI=004
 $GO version | grep -q 'go1\.17' || { echo "Go 1.17 gerekli (GO=...)"; exit 1; }
 $GO vet . && $GO test .
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

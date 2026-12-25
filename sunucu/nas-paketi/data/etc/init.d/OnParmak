@@ -28,7 +28,7 @@ nobet() {
   echo $$ >$PID
   trap 'kill $C 2>/dev/null; exit 0' TERM INT
   while [ -f $ACIK ]; do
-    $PROG -adres :$KAPI -kafes $AYAR/kafes >$KAYIT 2>&1 &
+    GODEBUG=asyncpreemptoff=1 $PROG -adres :$KAPI -kafes $AYAR/kafes >$KAYIT 2>&1 &
     C=$!
     ( sleep 4; durum_yaz ) &
     wait $C
