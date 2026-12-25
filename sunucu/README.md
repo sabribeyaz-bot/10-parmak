@@ -1,6 +1,6 @@
 # 10 Parmak internet oyun sunucusu
 
-Oda kodunu bilen 2-4 oyuncunun durumunu birbirine iletir. Tek TCP kapısı kullanır (47811).
+Oda kodunu bilen 2-4 oyuncunun durumunu birbirine iletir. Tek TCP kapısı kullanır (varsayılan 47811).
 
 - **Şifreleme:** Adlar ve yarış bilgisi oyuncuların bilgisayarında oda koduyla (PBKDF2 + AES-256-GCM) şifrelenir. Sunucu oda kodunu bilmez, içeriği okuyamaz, diske yazmaz. Kendi HTTPS sertifikası gerekmez.
 - **Sınırlar:** En çok 30 oda, adres başına 4 oda, 200 bağlantı, saniyede 60 istek. Yanlış oda kodu denemeleri yavaşlatılır.
@@ -13,4 +13,4 @@ Oda kodunu bilen 2-4 oyuncunun durumunu birbirine iletir. Tek TCP kapısı kulla
 
 ## NSA221'e kurma
 
-`nas-paketi/kur.py` paketi NAS'ın kendi paket yöneticisiyle kurar; NAS'a bağlanmak için ayrı bir projedeki `app/server.py` dosyasını kullanır. Sonra modemde TCP 47811, NAS'ın 47811 kapısına yönlendirilir. NAS'ın yönetim kapıları (80, 443, 445) internete açılmamalıdır.
+`nas-paketi/kur.py` paketi NAS'ın kendi paket yöneticisiyle kurar; NAS'a bağlanmak için ayrı bir projedeki `app/server.py` dosyasını kullanır. Paket NAS'ta 50010 kapısını kullanır: bu, FTP veri aralığının (50000-50010) modemde zaten yönlendirilmiş son kapısıdır, yeni yönlendirme gerekmez. Başka bir kurulumda kapı `init.d/OnParmak` içinde değiştirilir. NAS'ın yönetim kapıları (80, 443, 445) internete açılmamalıdır.

@@ -7,7 +7,8 @@ AYAR=$KOK/etc/$PKG
 ACIK=$AYAR/acik          # varsa paket etkin
 PID=/var/run/onparmak.pid
 KAYIT=/tmp/onparmak.log  # bellekte, kucuk tutulur
-KAPI=47811
+KAPI=50010               # NAS'in FTP veri kapilarindan (50000-50010) sonuncusu: modemde zaten yonlendirilmis.
+                         # pure-ftpd dolu kapiyi atlar, otekileri kullanir.
 
 calisiyor() { [ -f $PID ] && kill -0 "`cat $PID`" 2>/dev/null; }
 

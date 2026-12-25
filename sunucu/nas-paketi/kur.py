@@ -9,7 +9,7 @@ from pathlib import Path
 
 BURASI = Path(__file__).resolve().parent
 DEPO = "/admin/zy-pkgs"
-AD, KAPI = "OnParmak", 47811
+AD, KAPI = "OnParmak", 50010  # kapı, NAS paketindeki init.d/OnParmak ile aynı olmalı
 GUNLUK = BURASI / "kurulum-gunlugu.txt"
 
 
@@ -17,6 +17,26 @@ def yaz(s):
     print(s, flush=True)
     with GUNLUK.open("a", encoding="utf-8") as f:
         f.write(f"{datetime.now():%Y-%m-%d %H:%M:%S} {s}\n")
+
+
+def parola_sor(uyari=""):
+    """Parolayı küçük bir pencerede sorar (yıldızlı); pencere açılamazsa konsolda."""
+    metin = f"{uyari}NAS yönetici (admin) parolasını yazıp Enter'a basın:"
+    try:
+        import tkinter
+        from tkinter import simpledialog
+        kok = tkinter.Tk()
+    except Exception:
+        return getpass.getpass(metin + " (yazarken görünmez) ")
+    kok.withdraw()
+    kok.attributes("-topmost", True)
+    try:
+        parola = simpledialog.askstring("10 Parmak - NAS kurulumu", metin, show="*", parent=kok)
+    finally:
+        kok.destroy()
+    if not parola:
+        raise SystemExit("Parola yazılmadı, kurulum yapılmadı.")
+    return parola
 
 
 def acik(host, port, sure=4):
@@ -60,10 +80,14 @@ def main():
     else:
         raise SystemExit("NAS'a ulaşılamadı. NAS açık mı, bu bilgisayar internete bağlı mı?")
     yaz(f"NAS bulundu: {'aynı ağda' if web is None else 'internet üzerinden (şifreli)'}")
-    parola = getpass.getpass("NAS yönetici (admin) parolasını yazıp Enter'a basın (yazarken görünmez): ")
-    z = nas.ZySHClient(host, "admin", parola, web)
-    if not z.ensure_login():
-        raise SystemExit("NAS girişi kabul edilmedi. Parolayı denetleyip yeniden deneyin.")
+    for deneme in range(3):
+        parola = parola_sor("Parola kabul edilmedi, yeniden deneyin.\n" if deneme else "")
+        z = nas.ZySHClient(host, "admin", parola, web)
+        if z.ensure_login():
+            break
+        yaz("NAS girişi kabul edilmedi.")
+    else:
+        raise SystemExit("Parola 3 kez kabul edilmedi. Doğru parolayla yeniden başlatın.")
     if z.default_password_warning:
         yaz("DİKKAT: NAS hâlâ fabrika parolasında. Bunu değiştirmeden NAS'ı internete açık tutmayın.")
     surum = z.execute_one("show system fwversion", timeout=20)["rows"]
@@ -130,7 +154,7 @@ def main():
     if dis:
         yaz("BİTTİ: sunucu internetten de yanıt veriyor.")
     elif ic:
-        yaz(f"Sunucu çalışıyor. Kalan tek adım modemde {KAPI} yönlendirmesi.")
+        yaz(f"Sunucu NAS'ta çalışıyor. Bu ağın içinden internet adresi denenemedi; dışarıdan denenmeli (kapı {KAPI}).")
 
 
 if __name__ == "__main__":
